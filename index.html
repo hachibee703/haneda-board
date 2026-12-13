@@ -67,6 +67,8 @@
   .logo img{max-width:94%;max-height:88%;object-fit:contain;display:block}
   .logo b{font-size:.68em;font-style:italic;letter-spacing:.02em;line-height:1}
   .logo.dk{background:#111}
+  .logo.tl{width:auto!important;aspect-ratio:18/7;border-radius:.06em}
+  .logo.tl img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
   .logo.mk{gap:.15em}
   .logo.mk img{height:80%;width:auto}
   .logo.mk b{color:#111;font-size:.75em;font-weight:900;font-style:italic;font-family:Arial,Helvetica,sans-serif}
@@ -148,6 +150,8 @@
   .crow .wx{float:right;margin:0 .3em 0 0}
   .place .wx{margin:0 0 0 .5em;width:.9em;height:.9em}
   footer{flex:none;display:flex;gap:1.2em;align-items:center;padding:.25em .3em;color:#8d99cc;font-size:.68em;white-space:nowrap;overflow:hidden}
+  footer>span{flex:none}
+  footer>span.src{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   footer .err{color:#ff7b7b;font-weight:700}
   footer .demo{color:#000;background:var(--yel);padding:0 .5em;border-radius:.2em;font-weight:700}
   #msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:1.5em;color:var(--label);padding:2em;line-height:1.6}
@@ -242,6 +246,7 @@
   </fieldset>
   <fieldset><legend>航空会社ロゴ</legend>
     <label><input type="checkbox" id="s_logocdn"> ロゴを自動で表示する（Soaring Symbols のロゴ集を jsDelivr から読み込み。約210社）</label>
+    <label><input type="checkbox" id="s_hndlogo"> 羽田空港公式サイトの案内板用ロゴを使う（57社。私的な表示用。画像は公式サイトから直接読み込み）</label>
     <div class="note">ロゴの商標は各航空会社のものです。個人で楽しむ範囲で使ってください。AIRDO・ソラシドエア・スターフライヤー・JTA は各社公式サイトのロゴを同梱しています。スカイマークなど未収録の会社は、下で自分の画像を読み込むと表示されます。</div>
     <div class="note" style="margin-top:6px"><b>自分の画像で上書き（このブラウザ内にだけ保存）:</b> ファイル名を便名の先頭2文字にします（例: <code>JL.png</code> <code>NH.png</code> <code>MU.png</code> <code>7C.png</code>）。
       PNG / JPEG / SVG / WebP が使えます。読み込んだ画像はこのPCのブラウザにだけ保存され、GitHub（公開）には上がりません。PCごとに一度読み込みが必要です。</div>
@@ -290,7 +295,10 @@ for (const t of ["ALL", "T1", "T2", "T3"]) for (const d of ["arr", "dep"]) VIEWS
 const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
 const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keep: 20, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, weather: true};
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keep: 20, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true};
+// 羽田空港公式サイトの案内板用ロゴ（画像はリポジトリに置かず、閲覧時に各自のブラウザが公式サイトから直接読み込む）
+const HND_TILE = "https://tokyo-haneda.com/site_resource/flight/img/logo/";
+const HND_TILES = {"6J":"SNJ","NH":"ANA","BC":"SKY","JL":"JAL","7G":"SFJ","HD":"ADO","EK":"UAE","AC":"ACA","TG":"THA","UA":"UAL","PG":"BKP","UL":"ALK","AA":"AAL","AS":"ASA","KC":"KZR","6E":"IGO","QF":"QFA","QR":"QTR","LA":"LAN","SQ":"SIA","LH":"DLH","TK":"THY","OZ":"AAR","KE":"KAL","BA":"BAW","MM":"APJ","AF":"AFR","UO":"HKE","CX":"CPA","GS":"GCR","TR":"TGW","PR":"PAL","VJ":"VJC","IT":"TTW","CI":"CAL","AY":"FIN","AI":"AIC","VA":"VOZ","MU":"CES","FM":"CSH","CA":"CCA","CZ":"CSN","NZ":"ANZ","SC":"CDG","BR":"EVA","SK":"SAS","FJ":"FJI","LY":"ELY","MH":"MAS","GA":"GIA","ET":"ETH","AZ":"ITY","DL":"DAL","VN":"HVN","HO":"DKH","KL":"KLM","D7":"XAX"};
 const LS = "hndBoard.v1", LS_LOGO = "hndBoard.logos.v1";
 
 /* ---------- 設定 ---------- */
@@ -304,6 +312,7 @@ function loadCfg() {
   if (q.has("style")) c.style = q.get("style");
   if (q.has("weather")) c.weather = q.get("weather") !== "0";
   if (q.has("logos")) c.logoCdn = q.get("logos") !== "0";
+  if (q.has("hndlogo")) c.hndLogo = q.get("hndlogo") !== "0";
   if (q.has("demo")) c.demo = q.get("demo") !== "0";
   if (q.has("key")) c.key1 = q.get("key");
   if (q.has("key2")) c.key2 = q.get("key2");
@@ -331,7 +340,7 @@ function normView(v) {
 function saveCfg(c) {
   try {
     localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views, rotate: c.rotate,
-      refresh: c.refresh, keep: c.keep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, weather: c.weather}));
+      refresh: c.refresh, keep: c.keep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather}));
   } catch (e) {}
 }
 let cfg = loadCfg();
@@ -556,9 +565,15 @@ function placeHtml(code, l) {
   if (l) { const t = n[LANGS.indexOf(l)]; if (t && t !== n[0]) s += `<span class="sec ${LCLS(l)}">${esc(t)}${l === "en" ? "" : ""}</span>`; }
   return s;
 }
+function tileFail(pre) {   // 読み込めなければ次の候補（各社ロゴ→略号）に切り替える
+  if (LOGO_FAIL.has("hnd:" + pre)) return;
+  LOGO_FAIL.add("hnd:" + pre); clearTimeout(logoRerender); logoRerender = setTimeout(render, 400);
+}
 function logoHtml(num, airline) {
   const pre = String(num).slice(0, 2).toUpperCase();
   if (LOGOS[pre]) return `<span class="logo"><img src="${esc(LOGOS[pre])}" alt=""></span>`;
+  if (cfg.hndLogo && HND_TILES[pre] && !LOGO_FAIL.has("hnd:" + pre))
+    return `<span class="logo tl"><img src="${HND_TILE}${HND_TILES[pre]}.png" alt="" onerror="tileFail('${pre}')"></span>`;
   const loc = cfg.logoCdn ? LOCAL_LOGOS[pre] : null;   // 公式サイトから取得してリポジトリに置いたロゴ
   if (loc) return `<span class="logo${loc.dk ? " dk" : ""}${loc.txt ? " mk" : ""}"><img src="${loc.f}" alt="">${loc.txt ? `<b>${loc.txt}</b>` : ""}</span>`;
   const slug = cfg.logoCdn && !LOGO_FAIL.has(pre) ? LOGO_SLUG[pre] : null;
@@ -735,8 +750,9 @@ function footer(dir, n) {
   if (cfg.views.length > 1) parts.push(`画面 ${viewIdx % cfg.views.length + 1}/${cfg.views.length}`);
   if (lastError[dir] && s) parts.push(`<span class="err">更新失敗: ${esc(lastError[dir])}（前回のデータを表示中）</span>`);
   if (cfg.weather && wxErr) parts.push(`<span class="err">${esc(wxErr)}</span>`);
-  parts.push("出典: ODPT（公共交通オープンデータセンター）" + (cfg.weather ? "／天気: Open-Meteo.com" : "") + (cfg.logoCdn ? "／ロゴ: Soaring Symbols・各社公式サイト" : "") + "／非公式表示");
-  $("foot").innerHTML = parts.join("<span>｜</span>");
+  parts.push("出典: ODPT（公共交通オープンデータセンター）" + (cfg.weather ? "／天気: Open-Meteo.com" : "") + (cfg.hndLogo ? "／ロゴ: 羽田空港公式サイト" : "") + (cfg.logoCdn ? "／ロゴ: Soaring Symbols・各社公式サイト" : "") + "／非公式表示");
+  const last = parts.pop();   // 出典は幅が足りなければ末尾を「…」で省略（他の項目と重ならないように）
+  $("foot").innerHTML = [...parts.map(p => `<span>${p}</span>`), `<span class="src">${last}</span>`].join("<span>｜</span>");
 }
 
 /* ---------- タイマー ---------- */
@@ -793,7 +809,7 @@ function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo;
   [...$("s_views").querySelectorAll("input")].forEach(i => i.checked = cfg.views.includes(i.value));
   $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keep").value = cfg.keep;
-  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; $("s_style").value = cfg.style; $("s_logocdn").checked = cfg.logoCdn; $("s_weather").checked = cfg.weather; $("s_langsec").value = cfg.langsec;
+  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; $("s_style").value = cfg.style; $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_langsec").value = cfg.langsec;
   drawLogoList();
   $("settings").classList.add("open");
 }
@@ -805,7 +821,7 @@ $("sf").onsubmit = e => {
     key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked,
     views: [...$("s_views").querySelectorAll("input:checked")].map(i => i.value),
     rotate: $("s_rotate").value, refresh: $("s_refresh").value, keep: $("s_keep").value, page: $("s_page").value,
-    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, weather: $("s_weather").checked, langsec: $("s_langsec").value,
+    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, langsec: $("s_langsec").value,
   });
   saveCfg(cfg); applyScale(); viewIdx = 0; pageIdx = 0; store.arr = store.dep = null; closeSettings(); startTimers(); refresh();
 };
