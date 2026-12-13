@@ -5,92 +5,113 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>羽田空港 フライト案内ボード（非公式）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+KR:wght@500;700&family=Noto+Sans+SC:wght@500;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#0a2a9a; --bg2:#0c33b4; --line:#3a7ae8; --text:#ffffff;
-    --time:#c9f56b; --chg:#c9f56b; --rmk:#d8f86c; --warn:#ffcf4a; --bad:#ff6b6b; --muted:#b9c9f2;
+    --frame:#0b1033;      /* 枠・パネル間のすき間 */
+    --head:#151d55;       /* 見出し帯 */
+    --row:#22307a;        /* 行（奇数） */
+    --row2:#1c2970;       /* 行（偶数） */
+    --sep:#3b4fa8;        /* 行の区切り線 */
+    --yel:#f3e64a;        /* 変更時刻・備考 */
+    --lime:#c8dc3c;       /* アイコン・見出し下線 */
+    --label:#c9d2f5;
     --scale:1;
   }
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#000;color:var(--text);
-    font-family:"BIZ UDPGothic","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;overflow:hidden}
-  #board{position:absolute;inset:0;display:flex;flex-direction:column;
-    background:linear-gradient(180deg,#0d36b8 0%,#0a2c9e 40%,#08258a 100%);font-size:calc(2.05vh * var(--scale))}
-  header{display:flex;align-items:center;gap:.9em;padding:.55em 1em .45em;
-    background:linear-gradient(180deg,#3b8bff 0%,#1f6ff0 55%,#1862e6 100%);border-bottom:2px solid #0a3fc0}
-  #icon{width:2.9em;height:2.5em;background:linear-gradient(180deg,#86d84a,#5cba2c);border-radius:.18em;display:flex;align-items:center;justify-content:center;
-    box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
-  #icon svg{width:80%;height:80%}
-  #title{font-size:2.05em;font-weight:700;letter-spacing:.04em;white-space:nowrap;text-shadow:0 .05em .12em rgba(0,0,40,.45)}
-  #title small{font-size:.5em;font-weight:700;margin-left:.9em;color:#e3ecff;letter-spacing:.02em}
-  #page{margin-left:auto;font-size:1em;color:#e3ecff;font-weight:700}
-  #clock{font-size:2.05em;font-weight:700;font-style:italic;color:#cfe8ff;font-variant-numeric:tabular-nums;min-width:4em;text-align:right;
-    text-shadow:0 .05em .12em rgba(0,0,40,.45)}
-  .grid{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);padding:0 .9em}
-  .L{display:grid;grid-template-columns:4.6em 4.6em minmax(0,1fr);column-gap:.5em;align-items:center}
-  .R{display:flex;flex-direction:column;justify-content:center}
-  .sub{display:grid;grid-template-columns:minmax(0,8.6em) 3.4em minmax(0,1fr);column-gap:.7em;align-items:center;min-height:1.9em}
-  .sub+.sub{border-top:1px solid rgba(90,140,240,.55)}
-  #colhead{background:linear-gradient(180deg,#2a78f0,#1d66e2);color:#e6eeff;font-size:.82em;font-weight:700;padding-top:.3em;padding-bottom:.3em;border-bottom:2px solid var(--line)}
-  #colhead .L div:first-child{padding-left:.3em}
-  #colhead .sub{min-height:0}
-  #colhead .sub div:nth-child(1){padding-left:2.9em}
-  #colhead .sub div:nth-child(2){text-align:center}
-  #rows{flex:1;overflow:hidden;position:relative}
-  .row{border-bottom:2px solid var(--line);padding-top:.12em;padding-bottom:.12em}
-  .t{font-size:1.32em;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em}
-  .t.sched{color:#fff}
-  .t.chg{color:var(--chg)}
-  .place{font-size:1.32em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
-  .place small{font-size:.62em;font-weight:700;color:var(--muted);margin-left:.5em}
-  .fl{display:flex;align-items:center;gap:.4em;font-size:1.15em;font-weight:700;white-space:nowrap;overflow:hidden}
-  .badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.6em;height:1.15em;border-radius:.1em;background:#fff;
-    font-size:.62em;font-weight:700;font-style:italic;letter-spacing:.02em;line-height:1;color:#13256e;border-left:.4em solid #8a94b0}
-  .gate{font-size:1.05em;font-weight:700;text-align:center;color:#11308f;background:linear-gradient(180deg,#7fd6ff,#3bb4f0);
-    border:1px solid #d6f1ff;border-radius:.15em;line-height:1.35}
-  .gate:empty{background:none;border:0}
-  .rmk{font-size:1.08em;font-weight:700;color:var(--rmk);border-left:.22em solid #2f8cff;padding-left:.45em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
-  .rmk:empty{border-left-color:#2f8cff}
-  .rmk.warn{color:var(--warn)} .rmk.bad{color:var(--bad)} .rmk.done{color:var(--rmk)}
-  .rmk.blink{animation:blink 1.1s steps(2,start) infinite}
+  *{box-sizing:border-box;min-width:0}
+  html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;
+    font-family:"BIZ UDPGothic","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Meiryo","Noto Sans KR","Noto Sans SC",sans-serif}
+  .ko{font-family:"Noto Sans KR","BIZ UDPGothic",sans-serif}
+  .zh{font-family:"Noto Sans SC","BIZ UDPGothic",sans-serif}
+  #board{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--frame);padding:.5em .5em 0;
+    font-size:calc(1.9vh * var(--scale))}
+  /* 3枚のパネル: 左=時刻・地名 / 中=便名 / 右=備考 */
+  .cols{display:grid;grid-template-columns:minmax(0,41fr) minmax(0,37fr) minmax(0,22fr);column-gap:.45em}
+  .cols.dep{grid-template-columns:minmax(0,35fr) minmax(0,39fr) minmax(0,5.5fr) minmax(0,20.5fr)}
+  /* 見出し */
+  #head{flex:none}
+  #head>div{background:var(--head);display:flex;flex-direction:column;justify-content:flex-end;padding:.35em .6em .25em}
+  #head .ttl{display:flex;align-items:center;gap:.7em;padding:.2em 0 .35em}
+  #icon{width:2.7em;height:2.3em;background:var(--lime);border-radius:.15em;display:flex;align-items:center;justify-content:center;flex:none}
+  #icon svg{width:82%;height:82%}
+  #title{font-size:2.3em;font-weight:700;letter-spacing:.35em;white-space:nowrap;line-height:1}
+  #title2{font-size:1.5em;font-weight:700;white-space:nowrap;line-height:1}
+  #term{margin-left:auto;font-size:.85em;color:var(--label);white-space:nowrap;align-self:flex-end}
+  .lab{display:grid;font-size:.72em;color:var(--label);line-height:1.15;font-weight:700}
+  .lab span{display:block;font-weight:500}
+  #head .L{border-bottom:.18em solid var(--lime)}
+  #head .L .lab{grid-template-columns:5.6em 5.6em minmax(0,1fr);column-gap:.42em;padding-left:.35em}
+  #head .L .lab>div:nth-child(-n+2){text-align:right;padding-right:.4em}
+  #head .L .lab>div:nth-child(3){padding-left:.45em}
+  #clock{font-size:2.6em;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;line-height:1;padding:.05em 0 .2em}
+  /* 行 */
+  #rows{flex:1;overflow:hidden;position:relative;margin-top:.3em}
+  .row{margin-bottom:.16em}
+  .row>div{background:var(--row);display:flex;align-items:center;padding:.2em .6em;min-height:2.35em}
+  .row:nth-child(even)>div{background:var(--row2)}
+  .row .L{display:grid;grid-template-columns:.3em 5.6em 5.6em minmax(0,1fr);column-gap:.3em;align-items:center;padding-left:.25em}
+  .mk{align-self:stretch;margin:.15em 0;border-radius:.05em}
+  .mk.on{background:var(--yel)}
+  .t{font-size:1.42em;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;padding-right:.25em}
+  .t.c{color:var(--yel)}
+  .place{font-size:1.42em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:.3em}
+  .place .sec{font-size:.86em;margin-left:.55em}
+  .fls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:.5em;row-gap:.15em;width:100%}
+  .f{display:flex;align-items:center;gap:.35em;font-size:1.18em;font-weight:700;white-space:nowrap;overflow:hidden}
+  .logo{flex:none;width:2.6em;height:1.25em;background:#fff;border-radius:.08em;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .logo img{max-width:94%;max-height:88%;object-fit:contain;display:block}
+  .logo b{font-size:.68em;font-style:italic;letter-spacing:.02em;line-height:1}
+  .gate{justify-content:center}
+  .gate b{font-size:1.25em;font-weight:700;color:#0c1f6a;background:#f2f2f2;border-radius:.12em;padding:0 .3em;min-width:2.2em;text-align:center}
+  .rmk{gap:.6em;font-weight:700;white-space:nowrap;overflow:hidden}
+  .rmk .bar{width:.3em;align-self:stretch;margin:.15em 0;flex:none}
+  .rmk.on .bar{background:var(--yel)}
+  .rmk span{font-size:1.12em}
+  .rmk.on span{color:var(--yel)}
+  .rmk .sec{font-size:.95em}
+  .rmk.blink span{animation:blink 1.1s steps(2,start) infinite}
   @keyframes blink{to{visibility:hidden}}
-  footer{display:flex;gap:1.2em;align-items:center;padding:.3em 1em;background:#061a66;color:var(--muted);font-size:.72em;white-space:nowrap;overflow:hidden}
-  footer .err{color:var(--bad);font-weight:700}
-  footer .demo{color:#000;background:var(--rmk);padding:0 .5em;border-radius:.2em;font-weight:700}
-  #msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:1.6em;color:var(--muted);padding:2em;line-height:1.6}
-  /* settings */
-  #gear{position:fixed;right:.6em;bottom:2.6em;z-index:5;background:rgba(0,0,0,.35);color:#fff;border:1px solid #fff5;border-radius:.4em;
-    padding:.3em .7em;font-size:14px;cursor:pointer;opacity:0;transition:opacity .3s}
+  footer{flex:none;display:flex;gap:1.2em;align-items:center;padding:.25em .3em;color:#8d99cc;font-size:.68em;white-space:nowrap;overflow:hidden}
+  footer .err{color:#ff7b7b;font-weight:700}
+  footer .demo{color:#000;background:var(--yel);padding:0 .5em;border-radius:.2em;font-weight:700}
+  #msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:1.5em;color:var(--label);padding:2em;line-height:1.6}
+  /* 設定 */
+  #gear{position:fixed;right:.6em;bottom:2.2em;z-index:5;background:rgba(0,0,0,.45);color:#fff;border:1px solid #fff5;border-radius:.4em;
+    padding:.4em .8em;font-size:14px;cursor:pointer;opacity:0;transition:opacity .3s}
   body.mouse #gear{opacity:1}
   body:not(.mouse){cursor:none}
   #settings{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10;cursor:auto}
   #settings.open{display:flex}
-  #settings form{background:#fff;color:#111;border-radius:10px;padding:20px 24px;width:min(720px,94vw);max-height:92vh;overflow:auto;font-size:14px;line-height:1.5}
+  #settings form{background:#fff;color:#111;border-radius:10px;padding:18px 22px;width:min(720px,94vw);max-height:92vh;overflow:auto;font-size:14px;line-height:1.5}
   #settings h2{margin:0 0 8px;font-size:18px}
   #settings fieldset{border:1px solid #ccd;border-radius:6px;margin:10px 0;padding:8px 12px}
   #settings legend{font-weight:700}
   #settings label{display:block;margin:6px 0}
-  #settings input[type=text],#settings input[type=password],#settings input[type=number]{width:100%;padding:6px;font-size:14px;border:1px solid #aab;border-radius:4px}
-  #settings input[type=number]{width:7em}
-  #settings .views{display:grid;grid-template-columns:repeat(4,1fr);gap:2px 10px}
+  #settings input[type=text],#settings input[type=password],#settings input[type=number],#settings select{width:100%;padding:6px;font-size:16px;border:1px solid #aab;border-radius:4px}
+  #settings input[type=number],#settings select{width:auto;min-width:7em}
+  #settings .views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 10px}
   #settings .views label{margin:2px 0}
   #settings .note{color:#555;font-size:12.5px}
   #settings .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
-  #settings button{padding:7px 16px;font-size:14px;border-radius:5px;border:1px solid #889;background:#f3f4f8;cursor:pointer}
-  #settings button.primary{background:#1d63e8;color:#fff;border-color:#1d63e8}
+  #settings button{padding:8px 16px;font-size:14px;border-radius:5px;border:1px solid #889;background:#f3f4f8;cursor:pointer}
+  #settings button.primary{background:#1d3fb8;color:#fff;border-color:#1d3fb8}
   #settings code{background:#eef;padding:0 3px;border-radius:3px;word-break:break-all}
+  #logolist{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  #logolist span{display:inline-flex;align-items:center;gap:4px;border:1px solid #ccd;border-radius:4px;padding:2px 6px;font-size:12px}
+  #logolist img{height:18px;max-width:50px;object-fit:contain;background:#fff}
 </style>
 </head>
 <body>
 <div id="board">
-  <header>
-    <div id="icon"></div>
-    <div id="title">—</div>
-    <div id="page"></div>
-    <div id="clock">--:--</div>
-  </header>
-  <div id="colhead" class="grid"></div>
+  <div id="head" class="cols">
+    <div class="L">
+      <div class="ttl"><div id="icon"></div><div id="title"></div><div id="title2"></div><div id="term"></div></div>
+      <div class="lab" id="labL"></div>
+    </div>
+    <div><div class="lab" id="labF"></div></div>
+    <div id="hGate" style="display:none"><div class="lab" id="labG"></div></div>
+    <div><div id="clock">--:--</div><div class="lab" id="labR"></div></div>
+  </div>
   <div id="rows"><div id="msg">読み込み中…</div></div>
   <footer id="foot"></footer>
 </div>
@@ -105,24 +126,38 @@
       <input type="password" id="s_key1" placeholder="ODPTで発行されたトークン"></label>
     <label>アクセストークン（api-challenge.odpt.org 用・任意）
       <input type="password" id="s_key2" placeholder="チャレンジ用トークンを持っている場合のみ"></label>
-    <div class="note">トークンはこのブラウザ内（localStorage）にだけ保存され、ODPTのAPI以外へは送信しません。
-      api.odpt.org で取得できなかった場合、2つ目のトークンで api-challenge.odpt.org を試します。</div>
-    <label><input type="checkbox" id="s_demo"> デモ表示（トークンなしで見た目を確認する用。ダミーデータ）</label>
+    <div class="note">トークンはこのブラウザ内にだけ保存され、ODPTのAPI以外へは送信しません。</div>
+    <label><input type="checkbox" id="s_demo"> デモ表示（ダミーデータで見た目を確認）</label>
   </fieldset>
   <fieldset><legend>表示する画面</legend>
     <div class="views" id="s_views"></div>
-    <label>自動切替の間隔（秒、0 = 切替なし。複数選んだときに有効）
-      <input type="number" id="s_rotate" min="0" max="600"></label>
+    <label>画面の自動切替（秒、0 = 切替なし） <input type="number" id="s_rotate" min="0" max="600"></label>
+  </fieldset>
+  <fieldset><legend>言語</legend>
+    <label>日本語と並べて出す言語
+      <select id="s_lang">
+        <option value="auto">自動（国際線は 韓国語→英語→中国語 を切替、国内線は英語）</option>
+        <option value="cycle">常に切替（韓国語→英語→中国語）</option>
+        <option value="en">英語</option><option value="ko">韓国語</option><option value="zh">中国語</option>
+        <option value="none">なし（日本語のみ）</option>
+      </select></label>
+    <label>言語の切替間隔（秒） <input type="number" id="s_langsec" min="3" max="120"></label>
+  </fieldset>
+  <fieldset><legend>航空会社ロゴ（このブラウザ内にだけ保存）</legend>
+    <div class="note">ロゴ画像は自分で用意して読み込んでください。ファイル名を便名の先頭2文字にします（例: <code>JL.png</code> <code>NH.png</code> <code>MU.png</code> <code>7C.png</code>）。
+      PNG / JPEG / SVG / WebP が使えます。読み込んだ画像はこのPCのブラウザにだけ保存され、GitHub（公開）には上がりません。PCごとに一度読み込みが必要です。</div>
+    <label><input type="file" id="s_logos" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" multiple></label>
+    <div id="logolist"></div>
+    <button type="button" id="s_logoclear">ロゴをすべて削除</button>
   </fieldset>
   <fieldset><legend>表示</legend>
     <label>データ更新間隔（秒、30以上） <input type="number" id="s_refresh" min="30" max="600"></label>
     <label>到着済み／出発済みの便を残す時間（分） <input type="number" id="s_keep" min="0" max="180"></label>
-    <label>ページ送り間隔（秒、便が1画面に入らないとき） <input type="number" id="s_page" min="3" max="120"></label>
+    <label>ページ送り間隔（秒） <input type="number" id="s_page" min="3" max="120"></label>
     <label>文字の大きさ（1.0 = 標準） <input type="number" id="s_scale" min="0.5" max="3" step="0.05"></label>
   </fieldset>
   <div class="note">ショートカット: <b>S</b> 設定 / <b>F</b> 全画面 / <b>← →</b> 画面切替 / <b>R</b> 今すぐ更新。<br>
-    URLでも指定できます（モニターごとに別画面を出す用）: 例 <code>index.html?views=T1-arr,T1-dep&amp;rotate=20&amp;scale=1.2</code>
-    （画面ID: <code>ALL-arr</code> <code>T1-dep</code> など）</div>
+    URLでも指定できます: 例 <code>?views=T3-arr,T3-dep&amp;rotate=20&amp;lang=ko</code>（画面ID: <code>ALL-arr</code> <code>T1-dep</code> など）</div>
   <div class="btns">
     <button type="button" id="s_cancel">閉じる</button>
     <button type="submit" class="primary">保存して表示</button>
@@ -131,9 +166,9 @@
 </div>
 
 <script>
-const AIRPORTS={"ASP":"アリススプリングス","ATL":"アトランタ","AUH":"アブダビ","AXJ":"天草","BCN":"バルセロナ","BFI":"シアトル(BFI)","BKI":"コタキナバル","BKK":"バンコク(スワンナプーム)","BNE":"ブリスベン","BOM":"ムンバイ","BOS":"ボストン","BRU":"ブリュッセル","BWN":"ブルネイ","CAI":"カイロ","CAN":"広州","CDG":"パリ(CDG)","CEB":"セブ","CGK":"ジャカルタ","CGO":"鄭州","CGQ":"長春","CJU":"済州","CKG":"重慶","CMB":"コロンボ","CNS":"ケアンズ","CPH":"コペンハーゲン","CRK":"クラーク","CSX":"長沙","CTS":"札幌(新千歳)","CTU":"成都","DAD":"ダナン","DBV":"ドゥブロヴニク","DEL":"デリー","DEN":"デンバー","DFW":"ダラス","DLC":"大連","DME":"モスクワ(ドモジェドヴォ)","DMK":"バンコク(ドンムアン)","DOH":"ドーハ","DPS":"デンパサール","DTW":"デトロイト","DUS":"デュッセルドルフ","DXB":"ドバイ","EWR":"ニューアーク","SYO":"庄内","FAI":"フェアバンクス","FCO":"ローマ","FKS":"福島","FRA":"フランクフルト","FSZ":"静岡","FUJ":"福江","FUK":"福岡","GAJ":"山形","GMP":"ソウル(金浦)","GUM":"グアム","HAC":"八丈島","HAN":"ハノイ","HEL":"ヘルシンキ","HGH":"杭州","HIJ":"広島","HKD":"函館","HKG":"香港","HNA":"花巻","HND":"東京(羽田)","HNL":"ホノルル","HRB":"ハルビン","HSG":"佐賀","IAD":"ワシントン","IAH":"ヒューストン","ICN":"ソウル(仁川)","IKI":"壱岐","IKT":"イルクーツク","ISG":"石垣","IST":"イスタンブール","ITM":"大阪(伊丹)","IWJ":"石見","IWK":"岩国","IZO":"出雲","JFK":"ニューヨーク(JFK)","JIB":"ジブチ","KCZ":"高知","KEF":"ケプラヴィーク","KHH":"高雄","KHI":"カラチ","KHV":"ハバロフスク","KIJ":"新潟","KIX":"大阪(関西)","KKJ":"北九州","KKX":"喜界島","KMG":"昆明","KMI":"宮崎","KMJ":"熊本","KMQ":"小松","KOA":"コナ","KOJ":"鹿児島","KRN":"キルナ","KTD":"北大東","KTM":"カトマンズ","KUH":"釧路","KUL":"クアラルンプール","KUM":"屋久島","LAS":"ラスベガス","LAX":"ロサンゼルス","LHE":"ラホール","LHR":"ロンドン(LHR)","LIS":"リスボン","LJU":"リュブリャナ","MAD":"マドリード","MBE":"紋別","MEL":"メルボルン","MEX":"メキシコシティ","MFM":"マカオ","MMB":"女満別","MMD":"南大東","MMJ":"松本","MMY":"宮古","MNL":"マニラ","MSJ":"三沢","MSP":"ミネアポリス","MUC":"ミュンヘン","MWX":"務安","MXP":"ミラノ","MYJ":"松山","NAN":"ナンディ","NGO":"名古屋(中部)","NGS":"長崎","NKG":"南京","NKM":"名古屋(小牧)","NOU":"ヌメア","NRT":"成田","NTQ":"能登","OBO":"帯広","OGN":"与那国","OIR":"奥尻","OIT":"大分","OKA":"那覇","OKD":"札幌(丘珠)","OKE":"沖永良部","OKI":"隠岐","OKJ":"岡山","ONJ":"大館能代","OOL":"ゴールドコースト","OPO":"ポルト","ORD":"シカゴ(ORD)","OVB":"ノヴォシビルスク","PAE":"エバレット","PDX":"ポートランド","PEK":"北京","PHX":"フェニックス","PNH":"プノンペン","POM":"ポートモレスビー","PPT":"パペーテ","PQC":"フーコック","PUS":"釜山","PVG":"上海(浦東)","RGN":"ヤンゴン","RIS":"利尻","RMQ":"台中","RNJ":"与論","ROR":"パラオ","SAN":"サンディエゴ","SDJ":"仙台","SEA":"シアトル・タコマ","SFO":"サンフランシスコ","SGN":"ホーチミンシティ","SHA":"上海(虹橋)","SHB":"中標津","SHE":"瀋陽","SHI":"下地島","SHM":"南紀白浜","SIN":"シンガポール","SJC":"サンノゼ","TNN":"台南","SLC":"ソルトレイクシティ","SPN":"サイパン","SVO":"モスクワ(シェレメーチエヴォ)","SYD":"シドニー","SZX":"深圳","TAE":"大邱","TAK":"高松","TAO":"青島","TAS":"タシュケント","TJH":"但馬","TKN":"徳之島","TKS":"徳島","TNA":"済南","TNE":"種子島","TOY":"富山","TPE":"台北(桃園)","TRA":"多良間","TSA":"台北(松山)","TSJ":"対馬","TSN":"天津","TTJ":"鳥取","UBJ":"山口宇部","UEO":"久米島","UKB":"神戸","ADD":"アディスアベバ","AKJ":"旭川","AKL":"オークランド(AKL)","AMS":"アムステルダム","ANC":"アンカレッジ","AOJ":"青森","ASJ":"奄美","ULN":"ウランバートル","AXT":"秋田","FOC":"福州","SKD":"サマルカンド","UUS":"ユジノサハリンスク","VIE":"ウィーン","VVO":"ウラジオストク","WAW":"ワルシャワ","WKJ":"稚内","WUH":"武漢","XIY":"西安","XMN":"廈門","XNN":"西寧","YGJ":"米子","YNT":"煙台","YUL":"モントリオール","YVR":"バンクーバー","YYC":"カルガリー","YYZ":"トロント","ZRH":"チューリッヒ","NGB":"寧波","CXR":"カムラン","UUD":"バイカル","DSM":"デモイン","MLE":"マレ","ATH":"アテネ","NAP":"ナポリ","VCE":"ベニス","BGO":"ベルゲン","PER":"パース","MAA":"チェンナイ","JNB":"ヨハネスブルグ","ISB":"イスラマバード","RUH":"リヤド","ARN":"ストックホルム・アーランダ","BLR":"ベンガルール","PKX":"北京大興","DAC":"ダッカ","VDO":"ヴァンドン","NQZ":"ヌルスルタン","WUX":"無錫","ADL":"アデレード"};
+const AIRPORTS={"ASP":["アリススプリングス","Alice Springs","앨리스스프링스","艾利斯斯普林斯"],"ATL":["アトランタ","Atlanta","애틀랜타","亚特兰大"],"AUH":["アブダビ","Abu Dhabi","아부다비","阿布扎比"],"AXJ":["天草","Amakusa","아마쿠사","天草"],"BCN":["バルセロナ","Barcelona","바르셀로나","巴塞罗那"],"BFI":["シアトル(BFI)","Seattle BFI","시애틀(BFI)","西雅图(BFI)"],"BKI":["コタキナバル","Kota Kinabalu","코타키나발루","亚庇"],"BKK":["バンコク(スワンナプーム)","Bangkok Suvarnabhumi","방콕(수완나품)","曼谷(素万那普)"],"BNE":["ブリスベン","Brisbane","브리즈번","布里斯班"],"BOM":["ムンバイ","Mumbai","뭄바이","孟买"],"BOS":["ボストン","Boston","보스턴","波士顿"],"BRU":["ブリュッセル","Brussels","브뤼셀","布鲁塞尔"],"BWN":["ブルネイ","Brunei","브루나이","文莱"],"CAI":["カイロ","Cairo","카이로","开罗"],"CAN":["広州","Guangzhou","광저우시","广州"],"CDG":["パリ(CDG)","Paris CDG","파리(CDG)","巴黎(CDG)"],"CEB":["セブ","Cebu","세부","宿务"],"CGK":["ジャカルタ","Jakarta","자카르타","雅加达"],"CGO":["鄭州","Zhengzhou","정저우","郑州"],"CGQ":["長春","Changchun","창춘","长春"],"CJU":["済州","Jeju","제주","济州"],"CKG":["重慶","Chongqing","충칭","重庆"],"CMB":["コロンボ","Colombo","콜롬보","科伦坡"],"CNS":["ケアンズ","Cairns","케언스","凯恩斯"],"CPH":["コペンハーゲン","Copenhagen","코펜하겐","哥本哈根"],"CRK":["クラーク","Clark","클라크","克拉克"],"CSX":["長沙","Changsha","창사","长沙"],"CTS":["札幌(新千歳)","Sapporo(New Chitose)","삿포로(신치토세)","札幌(新千岁)"],"CTU":["成都","Chengdu","청두","成都"],"DAD":["ダナン","Da Nang","다낭","岘港"],"DBV":["ドゥブロヴニク","Dubrovnik","두브로브니크","杜布罗夫尼克"],"DEL":["デリー","Delhi","델리","德里"],"DEN":["デンバー","Denver","덴버","丹佛"],"DFW":["ダラス","Dallas","댈러스","达拉斯"],"DLC":["大連","Dalian","다롄","大连"],"DME":["モスクワ(ドモジェドヴォ)","Moscow Domodedovo","모스크바(도모데도보)","莫斯科(多莫杰多沃)"],"DMK":["バンコク(ドンムアン)","Bangkok Don Mueang","방콕(돈므앙)","曼谷(廊曼)"],"DOH":["ドーハ","Doha","도하","多哈"],"DPS":["デンパサール","Denpasar","덴파사르","登巴萨"],"DTW":["デトロイト","Detroit","디트로이트","底特律"],"DUS":["デュッセルドルフ","Dusseldorf","뒤셀도르프","杜塞尔多夫"],"DXB":["ドバイ","Dubai","두바이","迪拜"],"EWR":["ニューアーク","Newark","뉴어크","纽瓦克"],"SYO":["庄内","Shonai","쇼나이","庄内"],"FAI":["フェアバンクス","Fairbanks","페어뱅크스","费尔班克斯"],"FCO":["ローマ","Rome","로마","罗马"],"FKS":["福島","Fukushima","후쿠시마","福岛"],"FRA":["フランクフルト","Frankfurt","프랑크푸르트","法兰克福"],"FSZ":["静岡","Shizuoka","시즈오카","静冈"],"FUJ":["福江","Fukue","후쿠에","福江"],"FUK":["福岡","Fukuoka","후쿠오카","福冈"],"GAJ":["山形","Yamagata","야마가타","山形"],"GMP":["ソウル(金浦)","Seoul Gimpo","서울(김포)","首尔(金浦)"],"GUM":["グアム","Guam","괌","关岛"],"HAC":["八丈島","Hachijojima","하치조지마","八丈岛"],"HAN":["ハノイ","Hanoi","하노이","河内"],"HEL":["ヘルシンキ","Helsinki","헬싱키","赫尔辛基"],"HGH":["杭州","Hangzhou","항저우","杭州"],"HIJ":["広島","Hiroshima","히로시마","广岛"],"HKD":["函館","Hakodate","하코다테","函馆"],"HKG":["香港","Hong Kong","홍콩","香港"],"HNA":["花巻","Hanamaki","하나마키","花卷"],"HND":["東京(羽田)","Tokyo Haneda","도쿄(하네다)","东京(羽田)"],"HNL":["ホノルル","Honolulu","호놀룰루","檀香山"],"HRB":["ハルビン","Harbin","하얼빈","哈尔滨"],"HSG":["佐賀","Saga","사가","佐贺"],"IAD":["ワシントン","Washington","워싱턴","华盛顿"],"IAH":["ヒューストン","Houston","휴스턴","休斯敦"],"ICN":["ソウル(仁川)","Seoul Incheon","서울(인천)","首尔(仁川)"],"IKI":["壱岐","Iki","이키","壹岐"],"IKT":["イルクーツク","Irkutsk","이르쿠츠크","伊尔库茨克"],"ISG":["石垣","Ishigaki","이시가키","石垣"],"IST":["イスタンブール","Istanbul","이스탄불","伊斯坦布尔"],"ITM":["大阪(伊丹)","Osaka Itami","오사카(이타미)","大阪(伊丹)"],"IWJ":["石見","Iwami","이와미","石见"],"IWK":["岩国","Iwakuni","이와쿠니","岩国"],"IZO":["出雲","Izumo","이즈모","出云"],"JFK":["ニューヨーク(JFK)","New York JFK","뉴욕(JFK)","纽约(JFK)"],"JIB":["ジブチ","Djibouti","지부티","吉布提"],"KCZ":["高知","Kochi","고치","高知"],"KEF":["ケプラヴィーク","Keflavik","케플라비크","凯夫拉维克"],"KHH":["高雄","Kaohsiung","가오슝","高雄"],"KHI":["カラチ","Karachi","카라치","卡拉奇"],"KHV":["ハバロフスク","Khabarovsk","하바롭스크","伯力"],"KIJ":["新潟","Niigata","니가타","新潟"],"KIX":["大阪(関西)","Osaka Kansai","오사카(간사이)","大阪(关西)"],"KKJ":["北九州","Kitakyushu","기타큐슈","北九州"],"KKX":["喜界島","Kikaijima","기카이지마","喜界岛"],"KMG":["昆明","Kunming","쿤밍","昆明"],"KMI":["宮崎","Miyazaki","미야자키","宫崎"],"KMJ":["熊本","Kumamoto","구마모토","熊本"],"KMQ":["小松","Komatsu","고마쓰","小松"],"KOA":["コナ","Kona","코나","科纳"],"KOJ":["鹿児島","Kagoshima","가고시마","鹿儿岛"],"KRN":["キルナ","Kiruna","키루나","基律纳"],"KTD":["北大東","Kitadaito","기타다이토","北大东"],"KTM":["カトマンズ","Kathmandu","카트만두","加德满都"],"KUH":["釧路","Kushiro","구시로","钏路"],"KUL":["クアラルンプール","Kuala Lumpur","쿠알라룸푸르","吉隆坡"],"KUM":["屋久島","Yakushima","야쿠시마","屋久岛"],"LAS":["ラスベガス","Las Vegas","라스베이거스","拉斯维加斯"],"LAX":["ロサンゼルス","Los Angeles","로스앤젤레스","洛杉矶"],"LHE":["ラホール","Lahore","라호르","拉合尔"],"LHR":["ロンドン(LHR)","London Heathrow","런던(LHR)","伦敦(LHR)"],"LIS":["リスボン","Lisbon","리스본","里斯本"],"LJU":["リュブリャナ","Ljubljana","류블랴나","卢布尔雅那"],"MAD":["マドリード","Madrid","마드리드","马德里"],"MBE":["紋別","Monbetsu","몬베쓰","纹别"],"MEL":["メルボルン","Melbourne","멜버른","墨尔本"],"MEX":["メキシコシティ","Mexico City","멕시코시티","墨西哥城"],"MFM":["マカオ","Macau","마카오","澳门"],"MMB":["女満別","Memanbetsu","메만베쓰","女满别"],"MMD":["南大東","Minamidaito","미나미다이토","南大东"],"MMJ":["松本","Matsumoto","마쓰모토","松本"],"MMY":["宮古","Miyako","미야코","宫古"],"MNL":["マニラ","Manila","마닐라","马尼拉"],"MSJ":["三沢","Misawa","미사와","三泽"],"MSP":["ミネアポリス","Minneapolis","미니애폴리스","明尼阿波利斯"],"MUC":["ミュンヘン","Munich","뮌헨","慕尼黑"],"MWX":["務安","Muan","무안","务安"],"MXP":["ミラノ","Milan","밀라노","米兰"],"MYJ":["松山","Matsuyama","마쓰야마","松山"],"NAN":["ナンディ","Nadi","난디","楠迪"],"NGO":["名古屋(中部)","Nagoya Centrair","Nagoya(Centrair)","名古屋(中部)"],"NGS":["長崎","Nagasaki","Nagasaki","长崎"],"NKG":["南京","Nanjing","Nanjing","南京"],"NKM":["名古屋(小牧)","Nagoya Komaki","나고야(고마키)","名古屋(小牧)"],"NOU":["ヌメア","Noumea","누메아","努美阿"],"NRT":["成田","Narita","나리타","成田"],"NTQ":["能登","Noto","노토","能登"],"OBO":["帯広","Obihiro","오비히로","带广"],"OGN":["与那国","Yonaguni","요나구니","与那国"],"OIR":["奥尻","Okushiri","오쿠시리","奥尻"],"OIT":["大分","Oita","오이타","大分"],"OKA":["那覇","Naha","나하","那霸"],"OKD":["札幌(丘珠)","Sapporo Okadama","삿포로(오카다마)","札幌(丘珠)"],"OKE":["沖永良部","Okinoerabu","오키노에라부","冲永良部"],"OKI":["隠岐","Oki","오키","隐岐"],"OKJ":["岡山","Okayama","오카야마","冈山"],"ONJ":["大館能代","Odate-Noshiro","오다테 노시로","大馆能代"],"OOL":["ゴールドコースト","Gold Coast","골드코스트","黄金海岸"],"OPO":["ポルト","Porto","포르투","波尔图"],"ORD":["シカゴ(ORD)","Chicago ORD","시카고(ORD)","芝加哥(ORD)"],"OVB":["ノヴォシビルスク","Novosibirsk","노보시비르스크","新西伯利亚"],"PAE":["エバレット","Everett","에버렛","埃弗里特"],"PDX":["ポートランド","Portland","포틀랜드","波特兰"],"PEK":["北京","Beijing","베이징","北京"],"PHX":["フェニックス","Phoenix","피닉스","菲尼克斯"],"PNH":["プノンペン","Phnom Penh","프놈펜","金边"],"POM":["ポートモレスビー","Port Moresby","포트모르즈비","莫尔兹比港"],"PPT":["パペーテ","Papeete","파페에테","帕皮提"],"PQC":["フーコック","Phu Quoc","푸꾸옥","富国"],"PUS":["釜山","Busan","부산","釜山"],"PVG":["上海(浦東)","Shanghai Pudong","상하이(푸둥)","上海(浦东)"],"RGN":["ヤンゴン","Yangon","양곤","仰光"],"RIS":["利尻","Rishiri","리시리","利尻"],"RMQ":["台中","Taichung","타이중","台中"],"RNJ":["与論","Yoron","요론","与论"],"ROR":["パラオ","Palau","팔라우","帕劳"],"SAN":["サンディエゴ","San Diego","샌디에고","圣迭戈"],"SDJ":["仙台","Sendai","센다이","仙台"],"SEA":["シアトル・タコマ","Seattle-Tacoma","시애틀 터코마","西雅图-塔科马"],"SFO":["サンフランシスコ","San Francisco","샌프란시스코","旧金山"],"SGN":["ホーチミンシティ","Ho Chi Minh City","호찌민시","胡志明市"],"SHA":["上海(虹橋)","Shanghai Hongqiao","상하이(훙차오)","上海(虹桥)"],"SHB":["中標津","Nakashibetsu","나카시베쓰","中标津"],"SHE":["瀋陽","Shenyang","선양","沈阳"],"SHI":["下地島","Shimojishima","시모지시마","下地岛"],"SHM":["南紀白浜","Nanki-Shirahama","난키시라하마","南纪白滨"],"SIN":["シンガポール","Singapore","싱가포르","新加坡"],"SJC":["サンノゼ","San Jose","산호세","圣何塞"],"TNN":["台南","Tainan","타이난","台南"],"SLC":["ソルトレイクシティ","Salt Lake City","솔트레이크시티","盐湖城"],"SPN":["サイパン","Saipan","사이판","塞班"],"SVO":["モスクワ(シェレメーチエヴォ)","Moscow Sheremetyevo","모스크바(셰레메티예보)","莫斯科(谢列梅捷沃)"],"SYD":["シドニー","Sydney","시드니","悉尼"],"SZX":["深圳","Shenzhen","선전","深圳"],"TAE":["大邱","Daegu","대구","大邱"],"TAK":["高松","Takamatsu","다카마쓰","高松"],"TAO":["青島","Qingdao","칭다오","青岛"],"TAS":["タシュケント","Tashkent","타슈켄트","塔什干"],"TJH":["但馬","Tajima","다지마","但马"],"TKN":["徳之島","Tokunoshima","도쿠노시마","德之岛"],"TKS":["徳島","Tokushima","도쿠시마","德岛"],"TNA":["済南","Jinan","지난","济南"],"TNE":["種子島","Tanegashima","다네가시마","种子岛"],"TOY":["富山","Toyama","도야마","富山"],"TPE":["台北(桃園)","Taipei Taoyuan","타이베이(타오위안)","台北(桃园)"],"TRA":["多良間","Tarama","다라마","多良间"],"TSA":["台北(松山)","Taipei Song Shan","타이베이(쑹산)","台北(松山)"],"TSJ":["対馬","Tsushima","쓰시마","对马"],"TSN":["天津","Tiangjin","톈진","天津"],"TTJ":["鳥取","Tottori","돗토리","鸟取"],"UBJ":["山口宇部","Yamaguchi-Ube","야마구치 우베","山口宇部"],"UEO":["久米島","Kumejima","구메지마","久米岛"],"UKB":["神戸","Kobe","고베","神户"],"ADD":["アディスアベバ","Addis Ababa","아디스아바바","亚的斯亚贝巴"],"AKJ":["旭川","Asahikawa","아사히카와","旭川"],"AKL":["オークランド(AKL)","Auckland","오클랜드(AKL)","奥克兰(AKL)"],"AMS":["アムステルダム","Amsterdam","암스테르담","阿姆斯特丹"],"ANC":["アンカレッジ","Anchorage","앵커리지","安克雷奇"],"AOJ":["青森","Aomori","아오모리","青森"],"ASJ":["奄美","Amami","아마미","奄美"],"ULN":["ウランバートル","Ulan Bator","울란바토르","乌兰巴托"],"AXT":["秋田","Akita","아키타","秋田"],"FOC":["福州","Fuzhou","푸저우","福州"],"SKD":["サマルカンド","Samarkand","사마르칸트","撒马尔罕"],"UUS":["ユジノサハリンスク","Yuzhno-Sakhalinsk","유즈노사할린스크","南萨哈林斯克"],"VIE":["ウィーン","Vienna","빈","维也纳"],"VVO":["ウラジオストク","Vladivostok","블라디보스토크","海参崴"],"WAW":["ワルシャワ","Warsaw","바르샤바","华沙"],"WKJ":["稚内","Wakkanai","왓카나이","稚内"],"WUH":["武漢","Wuhan","우한","武汉"],"XIY":["西安","Xian","시안","西安"],"XMN":["廈門","Xiamen","샤먼","厦门"],"XNN":["西寧","Xining","시닝","西宁"],"YGJ":["米子","Yonago","요나고","米子"],"YNT":["煙台","Yantai","옌타이","烟台"],"YUL":["モントリオール","Montreal","몬트리올","蒙特利尔"],"YVR":["バンクーバー","Vancouver","밴쿠버","温哥华"],"YYC":["カルガリー","Calgary","캘거리","卡尔加里"],"YYZ":["トロント","Toronto","취리히","苏黎世"],"ZRH":["チューリッヒ","Zurich","",""],"NGB":["寧波","Ningbo","닝보","宁波"],"CXR":["カムラン","Cam Ranh","깜라인","金兰"],"UUD":["バイカル","Baikal","바이칼","贝加尔"],"DSM":["デモイン","Des Moines","디모인","得梅因"],"MLE":["マレ","Male","말레","马累"],"ATH":["アテネ","Athens","아테네","雅典"],"NAP":["ナポリ","Napoli","나폴리","那不勒斯"],"VCE":["ベニス","Venezia","베네치아","威尼斯"],"BGO":["ベルゲン","Bergen","베르겐","卑尔根"],"PER":["パース","Perth","퍼스","珀斯"],"MAA":["チェンナイ","Chennai","첸나이","金奈"],"JNB":["ヨハネスブルグ","Johannesburg","요하네스버그","约翰内斯堡"],"ISB":["イスラマバード","Islamabad","이슬라마바드","伊斯兰堡"],"RUH":["リヤド","Riyadh","리야드","利雅得"],"ARN":["ストックホルム・アーランダ","Stockholm-Arlanda","스톡홀름 알란다","斯德哥尔摩-阿兰达"],"BLR":["ベンガルール","Bangalore","벵갈루루","班加罗尔"],"PKX":["北京大興","Beijing Daxing","베이징 다싱","北京大兴"],"DAC":["ダッカ","Dhaka","다카","达卡"],"VDO":["ヴァンドン","Van Don","번돈","云屯"],"NQZ":["ヌルスルタン","Nursultan","누르술탄","努尔苏丹"],"WUX":["無錫","Wuxi","우시","无锡"],"ADL":["アデレード","Adelaide","애들레이드","阿德莱德"]};
 const AIRLINES={"AAL":["アメリカン航空","#D81F26"],"AAR":["アシアナ航空","#D60815"],"ABL":["エアプサン","#1E409A"],"ACA":["エア・カナダ","#D8292F"],"ACI":["エアカラン","#1C4684"],"ADO":["エア・ドゥ","#FFF349"],"AFL":["アエロフロート","#02458d"],"AFR":["エールフランス航空","#051039"],"AIC":["エア・インディア","#CF2436"],"AJX":["エアージャパン","#101084"],"AKX":["ANAウイングス","#101084"],"ALK":["スリランカ航空","#C12A3C"],"AMU":["マカオ航空","#3C2B53"],"AMX":["アエロメヒコ","#0B2343"],"ANG":["ニューギニア航空","#730652"],"ANZ":["ニュージーランド航空","#333333"],"APJ":["Peach Aviation","#D14E97"],"ASV":["エアソウル","#0D9379"],"AUA":["オーストリア航空","#D81E05"],"AZA":["アリタリア-イタリア航空","#006643"],"BAW":["ブリティッシュ・エアウェイズ","#004299"],"BKP":["バンコク・エアウェイズ","#031466"],"CAL":["チャイナエアライン","#D5747D"],"CCA":["中国国際航空","#D93732"],"CDG":["山東航空","#00457B"],"CEB":["セブパシフィック","#FBE122"],"CES":["中国東方航空","#AA2223"],"CHH":["海南航空","#CB0303"],"CPA":["キャセイパシフィック航空","#006564"],"CQH":["春秋航空","#008856"],"CRK":["香港航空","#D9272D"],"CSC":["四川航空","#BA0004"],"CSH":["上海航空","#AA2223"],"CSN":["中国南方航空","#0093D0"],"CSZ":["深圳航空","#EE2934"],"CXA":["厦門航空","#3C88BF"],"DAL":["デルタ航空","#11172B"],"DKH":["吉祥航空","#B8005B"],"DLH":["ルフトハンザ・ドイツ航空","#05164D"],"ESR":["イースター航空","#D11F26"],"ETD":["エティハド航空","#E9AA14"],"ETH":["エチオピア航空","#2E7D32"],"EVA":["エバー航空","#42954D"],"FFM":["ファイアフライ","#17126"],"FIN":["フィンエアー","#0B1560"],"FJI":["フィジー・エアウェイズ","#45372A"],"GCR":["天津航空","#E60012"],"GIA":["ガルーダ・インドネシア航空","#0A235C"],"HAL":["ハワイアン航空","#463C8F"],"HDA":["キャセイドラゴン航空","#942D38"],"HKE":["香港エクスプレス航空","#6E2D91"],"HVN":["ベトナム航空","#E1A600"],"IBE":["イベリア航空","#D7192D"],"IBX":["アイベックスエアラインズ","#D40E7D"],"IDX":["インドネシア・エアアジアX","#E10000"],"JAI":["ジェットエアウェイズ","#0F204B"],"JJA":["チェジュ航空","#F15A22"],"JJP":["ジェットスター・ジャパン","#FF5115"],"JNA":["ジンエアー","#BDD600"],"JST":["ジェットスター航空","#FF5115"],"JTA":["日本トランスオーシャン航空","#C80019"],"KAL":["大韓航空","#215197"],"KLM":["KLMオランダ航空","#00A1DE"],"LAN":["LATAMチリ","#1B0088"],"LOT":["LOTポーランド航空","#252663"],"MAS":["マレーシア航空","#14467B"],"MDA":["マンダリン航空","#1B4283"],"MGL":["MIATモンゴル航空","#183170"],"MSR":["エジプト航空","#16267A"],"NCT":["ノックスクート","#E5D800"],"OKA":["奥凱航空","#D86029"],"ORC":["オリエンタルエアブリッジ","#00ADEF"],"PAL":["フィリピン航空","#001E60"],"PIA":["パキスタン国際航空","#1F4D32"],"QFA":["カンタス航空","#CD0000"],"QTR":["カタール航空","#5C0931"],"RBA":["ロイヤルブルネイ航空","#FAE74D"],"SAA":["南アフリカ航空","#102F84"],"SAS":["スカンジナビア航空","#000066"],"SBI":["S7航空","#BED600"],"SFJ":["スターフライヤー","#FFFFFF"],"SHU":["オーロラ","#002856"],"SIA":["シンガポール航空","#00266B"],"SJO":["春秋航空日本","#008856"],"SKY":["スカイマーク","#001871"],"SNJ":["ソラシドエア","#C9D645"],"SWR":["スイスインターナショナルエアラインズ","#AD0000"],"SYL":["ヤクーツク航空","#2D4691"],"TAM":["LATAMブラジル","#1B0088"],"TAX":["タイ・エアアジアX","#E10000"],"TGW":["スクート","#E5D800"],"THA":["タイ国際航空","#3D1A6F"],"THT":["エアタヒチヌイ","#64C9D0"],"THY":["ターキッシュ・エアラインズ","#B72920"],"TLM":["タイ・ライオン・エア","#BD1E1A"],"TTW":["タイガーエア台湾","#FAA836"],"TWB":["ティーウェイ航空","#D22C26"],"FDA":["フジドリームエアラインズ","#FCF050"],"JAC":["日本エアコミューター","#C80019"],"MXD":["マリンド・エア","#DB4633"],"UAE":["エミレーツ航空","#D71921"],"UAL":["ユナイテッド航空","#002244"],"UZB":["ウズベキスタン航空","#0096CE"],"VJC":["ベトジェットエア","#D1372D"],"VNL":["バニラ・エア","#FFE100"],"XAX":["エアアジアＸ","#E10000"],"AGU":["アンガラ航空","#02637E"],"ANA":["全日本空輸","#101084"],"JAL":["日本航空","#C80019"],"VSV":["SCAT航空","#2A58A1"],"ICE":["アイスランド航空","#003A7D"],"RNA":["ネパール航空","#DC143C"],"VTI":["ビスタラ","#582C4F"],"BBC":["ビーマン・バングラデシュ航空","#EA2330"],"VOZ":["ヴァージン・オーストラリア","#D6083B"],"TZP":["ジップエア","#009877"],"QDA":["青島航空","#000033"],"BAV":["バンブー・エアウェイズ","#589f46"],"SJX":["スターラックス航空","#B68769"]};
-const STATUSES={"Adjusting":"機材繰り","Arrived":"到着済み","BaggageAvailable":"手荷物引渡中","BoardingComplete":"搭乗終了","Cancelled":"欠航","CheckInClose":"搭乗手続終了","CheckIn":"搭乗手続中","Delayed":"遅れ","Departed":"出発済み","EstimatedArrival":"到着予定","EstimatedDeparture":"出発予定","FinalCall":"最終搭乗案内","InAir":"航行中","Indefinite":"時刻未定","Landed":"着陸済み","LateArrival":"使用機遅れ","LeftGate":"ゲート出発済み","Maintenance":"使用機整備","NewTime":"時刻変更","NowBoarding":"搭乗中","OnTime":"定刻","Other":"その他","PostponedTomorrow":"翌日運行","StopCheckIn":"搭乗手続中止中","Takeoff":"離陸済み","Unknown":"不明","WeatherCheck":"天候調査中","Yesterday":"昨日便","DestinationChanged":"到着地変更","BadWeather":"天候不良"};
+const STATUSES={"Adjusting":["機材繰り","Adjusting","비행기 조정","调整飞机"],"Arrived":["到着済み","Arrived","도착 완료","已到达"],"BaggageAvailable":["手荷物引渡中","Baggage Claim","수하물 인도중","行李提取中"],"BoardingComplete":["搭乗終了","Gate Closed","탑승 마감","登机结束"],"Cancelled":["欠航","Cancelled","결항","取消"],"CheckInClose":["手続終了","Check-in Closed","수속 마감","值机结束"],"CheckIn":["手続中","Check-in","수속중","办理登机"],"Delayed":["遅延","Delayed","지연","延误"],"Departed":["出発済み","Departed","출발 완료","已出发"],"EstimatedArrival":["到着予定","Estimated Arrival","도착 예정","预定到达"],"EstimatedDeparture":["出発予定","Estimated Departure","출발 예정","预定出发"],"FinalCall":["最終案内","Final Call","최종 안내","最后登机"],"InAir":["航行中","In Air","항행 중","在飞行中"],"Indefinite":["時刻未定","Indefinite","시간 미정","时间未定"],"Landed":["着陸済み","Landed","착륙 완료","已降落"],"LateArrival":["使用機遅れ","Late Arrival","사용 비행기 지연","延迟使用飞机"],"LeftGate":["ゲート出発済み","Left Gate","게이트 출발 된","出发了门"],"Maintenance":["使用機整備","Maintenance","사용 비행기 정비","使用飞机整备"],"NewTime":["時刻変更","New Time","시간 변경","时间变更"],"NowBoarding":["搭乗中","Boarding","탑승중","登机中"],"OnTime":["定刻","On Time","정시","准时"],"Other":["その他","Other","기타","其他"],"PostponedTomorrow":["翌日運行","Postponed Tomorrow","다음날 실행","翌日运行"],"StopCheckIn":["搭乗手続中止中","Stop Check In","탑승 수속 중지 중","登记手续取消"],"Takeoff":["離陸済み","Departed","이륙 완료","已起飞"],"Unknown":["不明","Unknown","알","不明"],"WeatherCheck":["天候調査中","Weather Check","날씨 조사 중","天气调查"],"Yesterday":["昨日便","Yesterday","어제 항공편","昨天的航班"],"DestinationChanged":["到着地変更","Destination Changed","도착지 변경","变更目的地"],"BadWeather":["天候不良","Bad Weather","기후 불량","天气不好"]};
 
 </script>
 <script>
@@ -151,9 +186,11 @@ const HOSTS = [
 ];
 const VIEWS = [];
 for (const t of ["ALL", "T1", "T2", "T3"]) for (const d of ["arr", "dep"]) VIEWS.push(`${t}-${d}`);
+const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
+const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keep: 20, page: 10, scale: 1};
-const LS = "hndBoard.v1";
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keep: 20, page: 10, scale: 1, lang: "auto", langsec: 8};
+const LS = "hndBoard.v1", LS_LOGO = "hndBoard.logos.v1";
 
 /* ---------- 設定 ---------- */
 function loadCfg() {
@@ -161,7 +198,8 @@ function loadCfg() {
   try { Object.assign(c, JSON.parse(localStorage.getItem(LS) || "{}")); } catch (e) {}
   const q = new URLSearchParams(location.search);
   if (q.get("views") || q.get("view")) c.views = (q.get("views") || q.get("view")).split(",").map(normView).filter(Boolean);
-  for (const k of ["rotate", "refresh", "keep", "page", "scale"]) if (q.has(k) && !isNaN(+q.get(k))) c[k] = +q.get(k);
+  for (const k of ["rotate", "refresh", "keep", "page", "scale", "langsec"]) if (q.has(k) && !isNaN(+q.get(k))) c[k] = +q.get(k);
+  if (q.has("lang")) c.lang = q.get("lang");
   if (q.has("demo")) c.demo = q.get("demo") !== "0";
   if (q.has("key")) c.key1 = q.get("key");
   if (q.has("key2")) c.key2 = q.get("key2");
@@ -175,6 +213,8 @@ function sanitize(c) {
   c.keep = Math.max(0, +c.keep || 0);
   c.page = Math.max(3, +c.page || 10);
   c.scale = Math.min(3, Math.max(0.5, +c.scale || 1));
+  c.langsec = Math.max(3, +c.langsec || 8);
+  if (!["auto", "cycle", "en", "ko", "zh", "none"].includes(c.lang)) c.lang = "auto";
   return c;
 }
 function normView(v) {
@@ -184,66 +224,73 @@ function normView(v) {
   return `${m[1] === "ALL" ? "ALL" : "T" + m[2]}-${m[3].toLowerCase()}`;
 }
 function saveCfg(c) {
-  localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views,
-    rotate: c.rotate, refresh: c.refresh, keep: c.keep, page: c.page, scale: c.scale}));
+  try {
+    localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views, rotate: c.rotate,
+      refresh: c.refresh, keep: c.keep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec}));
+  } catch (e) {}
 }
 let cfg = loadCfg();
+let LOGOS = {};
+try { LOGOS = JSON.parse(localStorage.getItem(LS_LOGO) || "{}") || {}; } catch (e) { LOGOS = {}; }
 
 /* ---------- ユーティリティ ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
 const tail = id => (typeof id === "string" ? id.replace(/^.*?:/, "") : "");
-const ja = t => (t && typeof t === "object") ? (t.ja || t.en || Object.values(t)[0] || "") : (t || "");
+const pick = (t, l) => (t && typeof t === "object") ? (t[l === "zh" ? "zh-Hans" : l] || t[l] || "") : "";
 
-/* 日本時間の「今」(分, 0-1439) */
 function nowJst() {
   const p = new Intl.DateTimeFormat("ja-JP", {timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"})
     .formatToParts(new Date()).reduce((o, x) => (o[x.type] = x.value, o), {});
-  return {min: (+p.hour) * 60 + (+p.minute), text: `${p.hour}:${p.minute}`, sec: +p.second};
+  return {min: (+p.hour) * 60 + (+p.minute), text: `${p.hour}:${p.minute}`};
 }
-/* "HH:MM" / "HH:MM:SS" / ISO8601 → 分(0-1439)  */
 function toMin(v) {
   if (!v || typeof v !== "string") return null;
-  let m = v.match(/T(\d{1,2}):(\d{2})/) || v.match(/^(\d{1,2}):(\d{2})/);
-  if (!m) return null;
-  return ((+m[1]) % 24) * 60 + (+m[2]);
+  const m = v.match(/T(\d{1,2}):(\d{2})/) || v.match(/^(\d{1,2}):(\d{2})/);
+  return m ? ((+m[1]) % 24) * 60 + (+m[2]) : null;
 }
 const fmt = m => m == null ? "" : `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-/* 現在時刻からの差(分)を -12h〜+12h に正規化（日付またぎ対応） */
 function rel(m, now) { if (m == null) return null; let d = m - now; if (d < -720) d += 1440; if (d >= 720) d -= 1440; return d; }
 
-/* ターミナル番号: "odpt.AirportTerminal:HND.Terminal2" などから数字を取り出す */
 function terminalOf(rec, dir) {
   const v = rec[dir === "arr" ? "odpt:arrivalAirportTerminal" : "odpt:departureAirportTerminal"];
   const s = Array.isArray(v) ? v[0] : v;
   if (typeof s === "string") {
     const m = tail(s).match(/(?:Terminal|T)\s*([123])\b/i) || tail(s).match(/([123])$/);
-    if (m) return {no: m[1], guessed: false};
+    if (m) return m[1];
   }
-  /* 端末情報が無い場合: 東京国際空港ターミナル(TIAT)は第3ターミナルの運営会社なので3とみなす（推定表示） */
-  if (rec["odpt:operator"] === "odpt.Operator:HND-TIAT") return {no: "3", guessed: true};
-  return {no: null, guessed: false};
+  if (rec["odpt:operator"] === "odpt.Operator:HND-TIAT") return "3";   // TIAT は第3ターミナルの運営会社
+  return null;
 }
 
-/* ---------- 状態 ---------- */
-const DONE = new Set(["Arrived", "Departed", "Takeoff", "Landed", "LeftGate", "BaggageAvailable"]);
-function statusClass(code) {
-  switch (code) {
-    case "Cancelled": case "BadWeather": case "DestinationChanged": case "StopCheckIn": return "bad";
-    case "Delayed": case "LateArrival": case "Adjusting": case "Maintenance": case "NewTime":
-    case "WeatherCheck": case "Indefinite": case "PostponedTomorrow": return "warn";
-    case "FinalCall": return "warn blink";
-    case "NowBoarding": case "CheckIn": case "EstimatedArrival": case "EstimatedDeparture": case "OnTime": return "ok";
-    default: return DONE.has(code) ? "done" : "";
-  }
+/* ---------- 言語 ---------- */
+let langIdx = 0;
+function secLang(term) {
+  if (cfg.lang === "none") return null;
+  if (["en", "ko", "zh"].includes(cfg.lang)) return cfg.lang;
+  if (cfg.lang === "cycle" || term === "T3") return CYCLE[langIdx % CYCLE.length];
+  return "en";
 }
+const LCLS = l => l === "ko" ? "ko" : l === "zh" ? "zh" : "";
+const T = {
+  arr:   {ja: "到着", en: "Arrivals", ko: "도착편", zh: "到达航班"},
+  dep:   {ja: "出発", en: "Departures", ko: "출발편", zh: "出发航班"},
+  sched: {ja: "定刻", en: "Time", ko: "정각", zh: "计划"},
+  chg:   {ja: "変更", en: "Revised", ko: "변경", zh: "变更"},
+  from:  {ja: "出発地", en: "From", ko: "출발지", zh: "出发地"},
+  to:    {ja: "行先", en: "To", ko: "목적지", zh: "目的地"},
+  fl:    {ja: "便名", en: "Flight", ko: "편명", zh: "航班"},
+  gate:  {ja: "搭乗口", en: "Gate", ko: "탑승구", zh: "登机口"},
+  rmk:   {ja: "備考", en: "Remarks", ko: "비고", zh: "备注"},
+  cs:    {ja: "共同運航便", en: "Codeshare", ko: "공동 운항편", zh: "代码共享"},
+};
+const lab = (k, l) => `${T[k].ja}${l ? `<span class="${LCLS(l)}">${esc(T[k][l])}</span>` : ""}`;
 
 /* ---------- データ取得 ---------- */
-const store = {arr: null, dep: null};          // {list, fetchedAt, host, dataDate}
+const store = {arr: null, dep: null};
 let lastError = {arr: null, dep: null};
-
 async function fetchDir(dir) {
-  if (cfg.demo) { store[dir] = {list: demoData(dir), fetchedAt: Date.now(), host: "demo", dataDate: null}; lastError[dir] = null; return; }
+  if (cfg.demo) { store[dir] = {list: demoData(dir), fetchedAt: Date.now(), host: "demo"}; lastError[dir] = null; return; }
   const type = dir === "arr" ? "odpt:FlightInformationArrival" : "odpt:FlightInformationDeparture";
   const errs = [];
   for (const h of HOSTS) {
@@ -270,37 +317,32 @@ async function fetchDir(dir) {
 }
 
 /* ---------- 行データへ変換 ---------- */
-function toRows(dir, terminalFilter) {
+const DONE = new Set(["Arrived", "Departed", "Takeoff", "Landed", "LeftGate", "BaggageAvailable"]);
+const QUIET = new Set(["OnTime", "EstimatedArrival", "EstimatedDeparture", "Unknown", "Other", ""]);   // 備考に出さない状態
+function toRows(dir, termFilter) {
   const src = store[dir]; if (!src) return null;
-  const now = nowJst().min;
-  const A = dir === "arr";
-  const seen = new Set(); const rows = [];
+  const now = nowJst().min, A = dir === "arr";
+  const seen = new Set(), rows = [];
   for (const r of src.list) {
-    const id = r["owl:sameAs"] || r["@id"] || JSON.stringify(r["odpt:flightNumber"]) + r["odpt:scheduled" + (A ? "Arrival" : "Departure") + "Time"];
+    const id = r["owl:sameAs"] || r["@id"] || JSON.stringify(r["odpt:flightNumber"]) + r[A ? "odpt:scheduledArrivalTime" : "odpt:scheduledDepartureTime"];
     if (seen.has(id)) continue; seen.add(id);
+    const term = terminalOf(r, dir);
+    if (termFilter !== "ALL" && term !== termFilter.slice(1)) continue;
     const sched = toMin(r[A ? "odpt:scheduledArrivalTime" : "odpt:scheduledDepartureTime"]);
     const est = toMin(r[A ? "odpt:estimatedArrivalTime" : "odpt:estimatedDepartureTime"]);
     const act = toMin(r[A ? "odpt:actualArrivalTime" : "odpt:actualDepartureTime"]);
-    const term = terminalOf(r, dir);
-    if (terminalFilter !== "ALL" && term.no !== terminalFilter.slice(1)) continue;
     const code = tail(r["odpt:flightStatus"]);
-    const changed = act ?? est;
-    const eff = changed ?? sched;
-    const d = rel(eff, now);
-    if (d != null && d < -cfg.keep && (DONE.has(code) || code === "Cancelled" || d < -180)) continue;   // 終わった便は keep 分後に消す
-    const placeId = tail(r[A ? "odpt:originAirport" : "odpt:destinationAirport"]);
-    const via = (r["odpt:viaAirport"] || []).map(tail).map(c => AIRPORTS[c] || c);
+    const changed = act ?? est, eff = changed ?? sched, d = rel(eff, now);
+    if (d != null && d < -cfg.keep && (DONE.has(code) || code === "Cancelled" || d < -180)) continue;
     const nums = Array.isArray(r["odpt:flightNumber"]) ? r["odpt:flightNumber"] : [r["odpt:flightNumber"]].filter(Boolean);
-    const airline = tail(r["odpt:airline"]);
     rows.push({
-      sort: rel(sched ?? eff, now) ?? 9999,
-      sched, changed: (changed != null && changed !== sched) ? changed : null,
-      place: AIRPORTS[placeId] || placeId || "—", via,
-      nums, airline,
+      sort: rel(sched ?? eff, now) ?? 9999, sched,
+      changed: (changed != null && changed !== sched) ? changed : null,
+      place: tail(r[A ? "odpt:originAirport" : "odpt:destinationAirport"]),
+      via: (r["odpt:viaAirport"] || []).map(tail),
+      nums, airline: tail(r["odpt:airline"]),
       gate: r[A ? "odpt:arrivalGate" : "odpt:departureGate"] || "",
-      code, statusText: STATUSES[code] || code || "",
-      info: ja(r["odpt:flightInformationSummary"]) || ja(r["odpt:flightInformationText"]),
-      term,
+      code, info: r["odpt:flightInformationSummary"] || r["odpt:flightInformationText"] || null, term,
     });
   }
   rows.sort((a, b) => a.sort - b.sort);
@@ -308,108 +350,133 @@ function toRows(dir, terminalFilter) {
 }
 
 /* ---------- 描画 ---------- */
-const ICON_ARR = '<svg viewBox="0 0 64 52" fill="#14306e"><path d="M6 46h52v4H6z"/><path d="M8 10l6-2 12 14 14 4c4 1 9 4 10 7 1 2-2 3-5 2L10 24l-2-12z"/></svg>';
-const ICON_DEP = '<svg viewBox="0 0 64 52" fill="#14306e"><path d="M6 46h52v4H6z"/><path d="M6 32l5-2 7 5 12-6-14-14 6-2 20 10 10-5c4-2 7-1 7 1s-2 4-6 6L18 40z"/></svg>';
+const ICON_ARR = '<svg viewBox="0 0 64 52" fill="#101a4a"><path d="M6 46h52v4H6z"/><path d="M8 10l6-2 12 14 14 4c4 1 9 4 10 7 1 2-2 3-5 2L10 24l-2-12z"/></svg>';
+const ICON_DEP = '<svg viewBox="0 0 64 52" fill="#101a4a"><path d="M6 46h52v4H6z"/><path d="M6 32l5-2 7 5 12-6-14-14 6-2 20 10 10-5c4-2 7-1 7 1s-2 4-6 6L18 40z"/></svg>';
+const IATA2ICAO = {JL: "JAL", NH: "ANA", HD: "ADO", BC: "SKY", "6J": "SNJ", "7G": "SFJ", NU: "JTA", MU: "CES", CA: "CCA", CZ: "CSN",
+  FM: "CSH", CX: "CPA", SQ: "SIA", TG: "THA", KE: "KAL", OZ: "AAR", CI: "CAL", BR: "EVA", UA: "UAL", AA: "AAL", DL: "DAL", QR: "QTR",
+  EK: "UAE", LH: "DLH", AF: "AFR", BA: "BAW", AY: "FIN", VN: "HVN", PR: "PAL", MH: "MAS", GA: "GIA", HX: "CRK", UO: "HKE",
+  NZ: "ANZ", QF: "QFA", AC: "ACA", HA: "HAL", "7C": "JJA", LJ: "JNA", ZE: "ESR", BX: "ABL", RS: "ASV", MM: "APJ", GK: "JJP", D7: "XAX", TR: "TGW"};
 
-let viewIdx = 0, pageIdx = 0, pageCount = 1, lastRenderKey = "";
-function currentView() { return cfg.views[viewIdx % cfg.views.length]; }
+let viewIdx = 0, pageIdx = 0, pageCount = 1;
+const currentView = () => cfg.views[viewIdx % cfg.views.length];
+
+function placeHtml(code, l) {
+  const n = AIRPORTS[code];
+  if (!n) return esc(code || "—");
+  let s = esc(n[0]);
+  if (l) { const t = n[LANGS.indexOf(l)]; if (t && t !== n[0]) s += `<span class="sec ${LCLS(l)}">${esc(t)}${l === "en" ? "" : ""}</span>`; }
+  return s;
+}
+function logoHtml(num, airline) {
+  const pre = String(num).slice(0, 2).toUpperCase();
+  if (LOGOS[pre]) return `<span class="logo"><img src="${esc(LOGOS[pre])}" alt=""></span>`;
+  const al = AIRLINES[IATA2ICAO[pre]] ? IATA2ICAO[pre] : airline;
+  let c = (AIRLINES[al] || [])[1] || "#55607f";
+  if (/^#f{3,6}$/i.test(c) || /^#ff[ef]/i.test(c)) c = "#1b2a6b";
+  return `<span class="logo"><b style="color:${esc(c)}">${esc(pre)}</b></span>`;
+}
+function rmkHtml(r, l) {
+  let ja = "", sec = "", on = false;
+  if (r.code && !QUIET.has(r.code)) {
+    const s = STATUSES[r.code];
+    ja = s ? s[0] : r.code; sec = s && l ? s[LANGS.indexOf(l)] : ""; on = true;
+  } else if (r.info && (r.info.ja || r.info.en)) {
+    ja = r.info.ja || r.info.en; sec = l ? pick(r.info, l) : "";
+  } else if (r.nums.length > 1) {
+    ja = T.cs.ja; sec = l ? T.cs[l] : "";
+  }
+  const blink = r.code === "FinalCall" ? " blink" : "";
+  return `<div class="rmk${on ? " on" : ""}${blink}"><i class="bar"></i><span>${esc(ja)}${sec && sec !== ja ? `<span class="sec ${LCLS(l)}"> ${esc(sec)}</span>` : ""}</span></div>`;
+}
+function rowHtml(r, l, A) {
+  const fls = (r.nums.length ? r.nums : ["—"]).map(n => `<div class="f">${logoHtml(n, r.airline)}${esc(n)}</div>`).join("");
+  const on = r.code && !QUIET.has(r.code);
+  return `<div class="row cols${A ? "" : " dep"}">
+    <div class="L"><i class="mk${on ? " on" : ""}"></i><div class="t">${fmt(r.sched)}</div><div class="t c">${fmt(r.changed)}</div><div class="place">${placeHtml(r.place, l)}</div></div>
+    <div><div class="fls">${fls}</div></div>
+    ${A ? "" : `<div class="gate">${r.gate ? `<b>${esc(r.gate)}</b>` : ""}</div>`}
+    ${rmkHtml(r, l)}
+  </div>`;
+}
 
 function render() {
   const view = currentView();
   const [term, dir] = view.split("-");
-  const A = dir === "arr";
-  const termLabel = term === "ALL" ? "全ターミナル" : `第${term.slice(1)}ターミナル`;
-  const kind = term === "T1" ? "国内線" : term === "T3" ? "国際線" : "";
-  $("title").innerHTML = `${kind}${A ? "到着" : "出発"}<small>${esc(termLabel)}</small>`;
+  const A = dir === "arr", l = secLang(term);
+  $("head").className = "cols" + (A ? "" : " dep");
+  $("hGate").style.display = A ? "none" : "";
   $("icon").innerHTML = A ? ICON_ARR : ICON_DEP;
-  $("colhead").innerHTML = `<div class="L"><div>定刻</div><div>変更</div><div>${A ? "出発地" : "行先"}</div></div>`
-    + `<div class="R"><div class="sub"><div>便名</div><div>${A ? "到着口" : "搭乗口"}</div><div>備考</div></div></div>`;
+  $("title").textContent = T[dir].ja;
+  $("title2").innerHTML = l ? `<span class="${LCLS(l)}">${esc(T[dir][l])}</span>` : "";
+  $("term").textContent = term === "ALL" ? "全ターミナル" : `第${term.slice(1)}ターミナル`;
+  $("labL").innerHTML = `<div>${lab("sched", l)}</div><div>${lab("chg", l)}</div><div>${lab(A ? "from" : "to", l)}</div>`;
+  $("labF").innerHTML = `<div style="padding-left:.2em">${lab("fl", l)}</div>`;
+  $("labG").innerHTML = `<div>${lab("gate", l)}</div>`;
+  $("labR").innerHTML = `<div style="padding-left:.9em">${lab("rmk", l)}</div>`;
 
-  const rowsEl = $("rows");
-  const rows = toRows(dir, term);
+  const rowsEl = $("rows"), rows = toRows(dir, term);
   if (rows == null) {
-    rowsEl.innerHTML = `<div id="msg">${lastError[dir] ? "データを取得できませんでした<br><small>" + esc(lastError[dir]) + "</small><br><small>S キーで設定を開けます</small>" : "読み込み中…"}</div>`;
-    $("page").textContent = ""; footer(dir, 0, 0); return;
+    rowsEl.innerHTML = `<div id="msg"><div>${lastError[dir] ? "データを取得できませんでした<br><small>" + esc(lastError[dir]) + "</small><br><small>S キーで設定を開けます</small>" : "読み込み中…"}</div></div>`;
+    footer(dir, 0); return;
   }
   if (!rows.length) {
-    rowsEl.innerHTML = `<div id="msg">表示できる便がありません<br><small>${term !== "ALL" ? "（データにターミナル情報が無い可能性があります。「全ターミナル」で確認してください）" : ""}</small></div>`;
-    $("page").textContent = ""; footer(dir, 0, 0); return;
+    rowsEl.innerHTML = `<div id="msg"><div>表示できる便がありません${term !== "ALL" ? "<br><small>（ターミナル情報が無い可能性があります。全ターミナルで確認してください）</small>" : ""}</div></div>`;
+    footer(dir, 0); return;
   }
-  /* 1行の高さを測って 1ページの行数を決める */
-  const html = rows.map(rowHtml).join("");
-  rowsEl.innerHTML = html;
-  const avail = rowsEl.getBoundingClientRect().height;
-  const els = [...rowsEl.children];
-  const pages = []; let cur = [], h = 0;
-  els.forEach((el, i) => { const eh = el.getBoundingClientRect().height; if (cur.length && h + eh > avail - 1) { pages.push(cur); cur = []; h = 0; } cur.push(i); h += eh; });
+  rowsEl.innerHTML = rows.map(r => rowHtml(r, l, A)).join("");
+  const avail = rowsEl.getBoundingClientRect().height, pages = [];
+  let cur = [], h = 0;
+  [...rowsEl.children].forEach((el, i) => {
+    const cs = getComputedStyle(el), eh = el.getBoundingClientRect().height + parseFloat(cs.marginBottom || 0);
+    if (cur.length && h + eh > avail - 1) { pages.push(cur); cur = []; h = 0; }
+    cur.push(i); h += eh;
+  });
   if (cur.length) pages.push(cur);
   pageCount = pages.length; if (pageIdx >= pageCount) pageIdx = 0;
-  rowsEl.innerHTML = pages[pageIdx].map(i => rowHtml(rows[i])).join("");
-  $("page").textContent = pageCount > 1 ? `${pageIdx + 1} / ${pageCount}` : "";
-  footer(dir, rows.length, rows.filter(r => r.term.no == null).length);
+  rowsEl.innerHTML = pages[pageIdx].map(i => rowHtml(rows[i], l, A)).join("");
+  footer(dir, rows.length);
 }
 
-const IATA2ICAO = {JL: "JAL", NH: "ANA", HD: "ADO", BC: "SKY", "6J": "SNJ", "7G": "SFJ", NU: "JTA"};
-function badge(num, fallbackAirline) {
-  const pre = String(num).slice(0, 2).toUpperCase();
-  const al = AIRLINES[IATA2ICAO[pre]] ? IATA2ICAO[pre] : fallbackAirline;
-  let color = (AIRLINES[al] || [])[1] || "#8a94b0";
-  if (/^#f{3,6}$/i.test(color)) color = "#1b3f9c";
-  return `<span class="badge" style="border-left-color:${esc(color)}">${esc(pre)}</span>`;
-}
-function rowHtml(r) {
-  const nums = r.nums.length ? r.nums : ["—"];
-  const via = r.via.length ? `<small>経由 ${esc(r.via.join("・"))}</small>` : "";
-  const subs = nums.map((n, i) => {
-    let rmk = "", cls = "";
-    if (i === 0) { rmk = r.statusText || r.info; cls = statusClass(r.code); }
-    else if (i === 1 && r.info && r.info !== r.statusText) rmk = r.info;
-    return `<div class="sub"><div class="fl">${badge(n, r.airline)}${esc(n)}</div><div class="gate">${i === 0 ? esc(r.gate) : ""}</div><div class="rmk ${cls}">${esc(rmk)}</div></div>`;
-  }).join("");
-  return `<div class="row grid">
-    <div class="L"><div class="t sched">${fmt(r.sched)}</div><div class="t chg">${fmt(r.changed)}</div><div class="place">${esc(r.place)}${via}</div></div>
-    <div class="R">${subs}</div>
-  </div>`;
-}
-
-function footer(dir, n, unknownTerm) {
-  const s = store[dir]; const parts = [];
+function footer(dir, n) {
+  const s = store[dir], parts = [];
   if (cfg.demo) parts.push('<span class="demo">デモ表示（ダミーデータ）</span>');
   if (s && !cfg.demo) {
-    const t = new Date(s.fetchedAt).toLocaleTimeString("ja-JP", {timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit"});
-    parts.push(`取得 ${t}（${esc(s.host)}）`);
-    if (s.dataDate) parts.push(`データ時刻 ${esc(s.dataDate.replace(/^.*T(\d\d:\d\d).*$/, "$1"))}`);
+    parts.push(`取得 ${new Date(s.fetchedAt).toLocaleTimeString("ja-JP", {timeZone: "Asia/Tokyo"})}（${esc(s.host)}）`);
+    if (s.dataDate) parts.push(`データ時刻 ${esc(String(s.dataDate).replace(/^.*T(\d\d:\d\d).*$/, "$1"))}`);
   }
   if (n) parts.push(`${n}便`);
-  if (unknownTerm) parts.push(`ターミナル不明 ${unknownTerm}便`);
-  if (lastError[dir] && s) parts.push(`<span class="err">更新失敗: ${esc(lastError[dir])}（前回のデータを表示中）</span>`);
+  if (pageCount > 1) parts.push(`ページ ${pageIdx + 1}/${pageCount}`);
   if (cfg.views.length > 1) parts.push(`画面 ${viewIdx % cfg.views.length + 1}/${cfg.views.length}`);
-  parts.push("出典: 公共交通オープンデータセンター（ODPT） / 非公式表示・実際の案内は空港の公式表示を確認");
-  $("foot").innerHTML = parts.join('<span>｜</span>');
+  if (lastError[dir] && s) parts.push(`<span class="err">更新失敗: ${esc(lastError[dir])}（前回のデータを表示中）</span>`);
+  parts.push("出典: ODPT（公共交通オープンデータセンター）／非公式表示");
+  $("foot").innerHTML = parts.join("<span>｜</span>");
 }
 
 /* ---------- タイマー ---------- */
-let tRefresh, tRotate, tPage;
+let tRefresh, tRotate, tPage, tLang;
 async function refresh() {
   const dirs = [...new Set(cfg.views.map(v => v.split("-")[1]))];
   await Promise.all(dirs.map(fetchDir));
   render();
 }
 function startTimers() {
-  clearInterval(tRefresh); clearInterval(tRotate); clearInterval(tPage);
+  [tRefresh, tRotate, tPage, tLang].forEach(clearInterval);
   tRefresh = setInterval(refresh, cfg.refresh * 1000);
   if (cfg.rotate > 0 && cfg.views.length > 1) tRotate = setInterval(() => { viewIdx = (viewIdx + 1) % cfg.views.length; pageIdx = 0; render(); }, cfg.rotate * 1000);
   tPage = setInterval(() => { if (pageCount > 1) { pageIdx = (pageIdx + 1) % pageCount; render(); } }, cfg.page * 1000);
+  tLang = setInterval(() => { langIdx++; if (["auto", "cycle"].includes(cfg.lang)) render(); }, cfg.langsec * 1000);
 }
-function tick() { $("clock").textContent = nowJst().text; }
+const tick = () => { $("clock").textContent = nowJst().text; };
 setInterval(tick, 1000); tick();
 let lastMin = nowJst().min;
-setInterval(() => { const m = nowJst().min; if (m !== lastMin) { lastMin = m; render(); } }, 5000);  // 時刻経過で表示から外す
+setInterval(() => { const m = nowJst().min; if (m !== lastMin) { lastMin = m; render(); } }, 5000);
 window.addEventListener("resize", () => { pageIdx = 0; render(); });
 
 /* ---------- 操作 ---------- */
 let mouseTimer;
-document.addEventListener("mousemove", () => { document.body.classList.add("mouse"); clearTimeout(mouseTimer); mouseTimer = setTimeout(() => document.body.classList.remove("mouse"), 2500); });
+const showGear = () => { document.body.classList.add("mouse"); clearTimeout(mouseTimer); mouseTimer = setTimeout(() => document.body.classList.remove("mouse"), 3000); };
+document.addEventListener("mousemove", showGear);
+document.addEventListener("touchstart", showGear, {passive: true});
 document.addEventListener("keydown", e => {
   if ($("settings").classList.contains("open")) { if (e.key === "Escape") closeSettings(); return; }
   const k = e.key.toLowerCase();
@@ -418,23 +485,27 @@ document.addEventListener("keydown", e => {
   else if (k === "r") refresh();
   else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
     const all = cfg.views.length > 1 ? cfg.views : VIEWS;
-    const cur = all.indexOf(currentView());
-    const next = all[(cur + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
+    const next = all[(all.indexOf(currentView()) + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
     if (cfg.views.length > 1) viewIdx = cfg.views.indexOf(next); else { cfg.views = [next]; viewIdx = 0; saveCfg(cfg); refresh(); }
     pageIdx = 0; render();
   }
 });
 document.addEventListener("dblclick", e => { if (!e.target.closest("#settings")) toggleFs(); });
-function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
+function toggleFs() { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
 $("gear").onclick = openSettings;
 
 const VIEW_LABEL = v => { const [t, d] = v.split("-"); return `${t === "ALL" ? "全T" : t} ${d === "arr" ? "到着" : "出発"}`; };
 $("s_views").innerHTML = VIEWS.map(v => `<label><input type="checkbox" value="${v}"> ${VIEW_LABEL(v)}</label>`).join("");
+function drawLogoList() {
+  const ks = Object.keys(LOGOS).sort();
+  $("logolist").innerHTML = ks.length ? ks.map(k => `<span><img src="${esc(LOGOS[k])}" alt="">${esc(k)}</span>`).join("") : '<span>まだ読み込まれていません</span>';
+}
 function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo;
   [...$("s_views").querySelectorAll("input")].forEach(i => i.checked = cfg.views.includes(i.value));
   $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keep").value = cfg.keep;
-  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale;
+  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; $("s_langsec").value = cfg.langsec;
+  drawLogoList();
   $("settings").classList.add("open");
 }
 function closeSettings() { $("settings").classList.remove("open"); }
@@ -444,38 +515,76 @@ $("sf").onsubmit = e => {
   cfg = sanitize({
     key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked,
     views: [...$("s_views").querySelectorAll("input:checked")].map(i => i.value),
-    rotate: $("s_rotate").value, refresh: $("s_refresh").value, keep: $("s_keep").value, page: $("s_page").value, scale: $("s_scale").value,
+    rotate: $("s_rotate").value, refresh: $("s_refresh").value, keep: $("s_keep").value, page: $("s_page").value,
+    scale: $("s_scale").value, lang: $("s_lang").value, langsec: $("s_langsec").value,
   });
   saveCfg(cfg); applyScale(); viewIdx = 0; pageIdx = 0; store.arr = store.dep = null; closeSettings(); startTimers(); refresh();
 };
+/* ロゴ読み込み: 高さ 64px に縮めて PNG で保存（SVG はそのまま） */
+function saveLogos() {
+  try { localStorage.setItem(LS_LOGO, JSON.stringify(LOGOS)); return true; }
+  catch (e) { alertBox("保存容量が足りません。ロゴの数を減らしてください。"); return false; }
+}
+function alertBox(t) { const n = document.createElement("div"); n.className = "note"; n.style.color = "#c00"; n.textContent = t; $("logolist").after(n); setTimeout(() => n.remove(), 6000); }
+const readAsDataURL = f => new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ng; r.readAsDataURL(f); });
+async function shrink(dataUrl) {
+  const img = new Image(); img.src = dataUrl; await img.decode();
+  const h = 64, w = Math.max(1, Math.round(img.naturalWidth * h / (img.naturalHeight || 1)));
+  const c = document.createElement("canvas"); c.width = Math.min(w, 256); c.height = h;
+  c.getContext("2d").drawImage(img, 0, 0, c.width, h);
+  return c.toDataURL("image/png");
+}
+$("s_logos").onchange = async e => {
+  const skipped = [];
+  for (const f of e.target.files) {
+    const code = f.name.replace(/\.[^.]+$/, "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{2}$/.test(code)) { skipped.push(f.name); continue; }
+    try {
+      const url = await readAsDataURL(f);
+      LOGOS[code] = f.type === "image/svg+xml" && url.length < 60000 ? url : await shrink(url);
+    } catch (err) { skipped.push(f.name); }
+  }
+  saveLogos(); drawLogoList(); render(); e.target.value = "";
+  if (skipped.length) alertBox("読み込めなかったファイル: " + skipped.join(", ") + "（名前を JL.png のような2文字にしてください）");
+};
+$("s_logoclear").onclick = () => { LOGOS = {}; saveLogos(); drawLogoList(); render(); };
 function applyScale() { document.documentElement.style.setProperty("--scale", cfg.scale); }
 
 /* ---------- デモデータ（ODPTと同じ形式のダミー） ---------- */
 function demoData(dir) {
   const A = dir === "arr", now = nowJst().min;
   const dom = ["CTS", "ITM", "FUK", "OKA", "KIX", "HIJ", "KMJ", "KOJ", "SDJ", "AOJ", "KMQ", "OIT", "NGS", "MYJ", "TAK"].filter(c => AIRPORTS[c]);
-  const intl = ["ICN", "TPE", "HKG", "SIN", "BKK", "LAX", "JFK", "LHR", "CDG", "SFO"].filter(c => AIRPORTS[c]);
-  const lines = [["JAL", "JL", "1"], ["ANA", "NH", "2"], ["SKY", "BC", "1"], ["ADO", "HD", "2"], ["SNJ", "6J", "2"]];
-  const out = []; let seed = 7 + (A ? 0 : 3);
+  const intl = ["PVG", "PEK", "HKG", "JFK", "GMP", "SIN", "TSA", "KUL", "HAN", "DOH", "BKK", "LAX", "TPE", "ICN"].filter(c => AIRPORTS[c]);
+  const domL = [["JAL", "JL", "1"], ["ANA", "NH", "2"], ["SKY", "BC", "1"], ["ADO", "HD", "2"], ["SNJ", "6J", "2"]];
+  const intlL = [["JAL", "JL"], ["ANA", "NH"], ["CES", "MU"], ["CPA", "CX"], ["KAL", "KE"], ["AAR", "OZ"], ["SIA", "SQ"], ["CAL", "CI"], ["QTR", "QR"], ["THA", "TG"], ["UAL", "UA"]];
+  const partners = ["JL", "NH", "MU", "UA", "KE", "CX", "SQ", "FM", "TG", "QR", "CZ", "OZ"];
+  const out = []; let seed = 11 + (A ? 0 : 5);
   const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-  for (let i = 0; i < 40; i++) {
-    const isIntl = i % 5 === 4;
-    const [al, pre, t] = isIntl ? (rnd() < .5 ? ["JAL", "JL", "3"] : ["ANA", "NH", rnd() < .5 ? "2" : "3"]) : lines[Math.floor(rnd() * lines.length)];
-    const sched = (now - 30 + i * 7 + 1440) % 1440;
-    const delay = rnd() < .2 ? 10 + Math.floor(rnd() * 40) : 0;
-    const eff = sched + delay; const d = rel(eff % 1440, now);
-    let st = A ? (d < -5 ? "Arrived" : d < 15 ? "Landed" : delay ? "Delayed" : "OnTime") : (d < -5 ? "Departed" : d < 15 ? "FinalCall" : d < 40 ? "NowBoarding" : delay ? "Delayed" : "OnTime");
-    if (i === 9) st = "Cancelled";
-    const place = isIntl ? intl[i % intl.length] : dom[Math.floor(rnd() * dom.length)];
-    const no = 100 + Math.floor(rnd() * 900);
-    const nums = [pre + no]; if (rnd() < .3) nums.push((pre === "NH" ? "HD" : "NH") + (4000 + no));
-    const r = {"owl:sameAs": `demo.${dir}.${i}`, "dc:date": new Date().toISOString(), "odpt:operator": isIntl && t === "3" ? "odpt.Operator:HND-TIAT" : "odpt.Operator:HND-JAT",
+  for (let i = 0; i < 48; i++) {
+    const isIntl = i % 2 === 0;
+    let al, pre, t;
+    if (isIntl) { [al, pre] = intlL[Math.floor(rnd() * intlL.length)]; t = pre === "NH" && rnd() < .4 ? "2" : "3"; }
+    else [al, pre, t] = domL[Math.floor(rnd() * domL.length)];
+    const sched = (now - 40 + i * 6 + 1440) % 1440;
+    const delay = rnd() < .45 ? Math.floor(rnd() * 50) - 15 : 0;
+    const eff = sched + delay, d = rel(((eff % 1440) + 1440) % 1440, now);
+    let st = A ? (d < -15 ? "BaggageAvailable" : d < -5 ? "Arrived" : d < 3 ? "Landed" : delay > 0 ? "Delayed" : "OnTime")
+               : (d < -5 ? "Departed" : d < 10 ? "FinalCall" : d < 35 ? "NowBoarding" : delay > 0 ? "Delayed" : "OnTime");
+    if (i === 13) st = "Cancelled";
+    const place = isIntl ? intl[Math.floor(rnd() * intl.length)] : dom[Math.floor(rnd() * dom.length)];
+    const no = 10 + Math.floor(rnd() * 990);
+    const nums = [pre + no];
+    const ncs = isIntl ? Math.floor(rnd() * 5) : (rnd() < .3 ? 1 : 0);
+    for (let k = 0; k < ncs; k++) { const p = partners[Math.floor(rnd() * partners.length)]; if (!nums.some(n => n.startsWith(p))) nums.push(p + (1000 + Math.floor(rnd() * 8999))); }
+    const r = {"owl:sameAs": `demo.${dir}.${i}`, "dc:date": new Date().toISOString(),
+      "odpt:operator": t === "3" ? "odpt.Operator:HND-TIAT" : "odpt.Operator:HND-JAT",
       "odpt:airline": "odpt.Operator:" + al, "odpt:flightNumber": nums, "odpt:flightStatus": "odpt.FlightStatus:" + st};
     const f = m => fmt(((m % 1440) + 1440) % 1440);
-    if (A) Object.assign(r, {"odpt:scheduledArrivalTime": f(sched), "odpt:arrivalAirport": "odpt.Airport:HND", "odpt:arrivalAirportTerminal": `odpt.AirportTerminal:HND.Terminal${t}`,
-      "odpt:originAirport": "odpt.Airport:" + place, "odpt:arrivalGate": String(1 + Math.floor(rnd() * 5))});
-    else Object.assign(r, {"odpt:scheduledDepartureTime": f(sched), "odpt:departureAirport": "odpt.Airport:HND", "odpt:departureAirportTerminal": `odpt.AirportTerminal:HND.Terminal${t}`,
-      "odpt:destinationAirport": "odpt.Airport:" + place, "odpt:departureGate": String((t === "1" ? 1 : t === "2" ? 51 : 106) + Math.floor(rnd() * 20))});
+    if (A) Object.assign(r, {"odpt:scheduledArrivalTime": f(sched), "odpt:arrivalAirport": "odpt.Airport:HND",
+      "odpt:arrivalAirportTerminal": `odpt.AirportTerminal:HND.Terminal${t}`, "odpt:originAirport": "odpt.Airport:" + place});
+    else Object.assign(r, {"odpt:scheduledDepartureTime": f(sched), "odpt:departureAirport": "odpt.Airport:HND",
+      "odpt:departureAirportTerminal": `odpt.AirportTerminal:HND.Terminal${t}`, "odpt:destinationAirport": "odpt.Airport:" + place,
+      "odpt:departureGate": String((t === "1" ? 1 : t === "2" ? 51 : 106) + Math.floor(rnd() * 40))});
     if (delay) r[A ? "odpt:estimatedArrivalTime" : "odpt:estimatedDepartureTime"] = f(eff);
     out.push(r);
   }
@@ -485,11 +594,12 @@ function demoData(dir) {
 /* ---------- 起動 ---------- */
 applyScale();
 if (!cfg.key1 && !cfg.key2 && !cfg.demo) {
-  $("rows").innerHTML = '<div id="msg">はじめに設定が必要です<br><small>S キー（または右下の ⚙）で ODPT のアクセストークンを入力してください。<br>見た目だけ試す場合は「デモ表示」にチェック。</small></div>';
-  render = (orig => () => { if (cfg.key1 || cfg.key2 || cfg.demo) orig(); })(render);
+  $("rows").innerHTML = '<div id="msg"><div>はじめに設定が必要です<br><small>S キー（または画面をタップして右下の ⚙）で ODPT のアクセストークンを入力してください。<br>見た目だけ試す場合は「デモ表示」にチェック。</small></div></div>';
   setTimeout(openSettings, 300);
+} else {
+  refresh();
 }
-startTimers(); refresh();
+startTimers();
 </script>
 </body>
 </html>
