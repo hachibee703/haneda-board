@@ -381,6 +381,13 @@ function terminalOf(rec, dir) {
     if (m) return m[1];
   }
   if (rec["odpt:operator"] === "odpt.Operator:HND-TIAT") return "3";   // TIAT は第3ターミナルの運営会社
+  // JAL・ANAのデータでターミナルの記載が無いとき: 国内線は JAL=第1・ANA=第2、国際線は第3 とみなす（目安）
+  const ap = AIRLINE_OPS.indexOf(rec["odpt:operator"]);
+  if (ap >= 0) {
+    const other = tail(rec[dir === "arr" ? "odpt:originAirport" : "odpt:destinationAirport"]);
+    if (!other) return null;
+    return JP_AIRPORTS.has(other) ? (ap === 0 ? "1" : "2") : "3";
+  }
   return null;
 }
 
@@ -410,41 +417,52 @@ const lab = (k, l) => `${T[k].ja}${l ? `<span class="${LCLS(l)}">${esc(T[k][l])}
 /* ---------- データ取得 ---------- */
 const store = {arr: null, dep: null};
 let lastError = {arr: null, dep: null};
+// 航空会社（JAL・ANA）の運航情報。全国分なので羽田発着だけ使い、空港ターミナル側に同じ便があればそちらを優先する
+// 日本国内の空港（OpenFlights の国名が Japan のもの）。国内線/国際線の判定に使う
+const JP_AIRPORTS = new Set(["AGJ","AKJ","AOJ","ASJ","AXJ","AXT","CTS","DNA","FKJ","FKS","FUJ","FUK","GAJ","HAC","HHE","HIJ","HIW","HKD","HNA","HND","HSG","HTR","IBR","IEJ","IKI","ISG","ITM","IWJ","IWK","IWO","IZO","KCZ","KIJ","KIX","KJP","KKJ","KKX","KMI","KMJ","KMQ","KOJ","KTD","KUH","KUM","MBE","MMB","MMD","MMJ","MMY","MSJ","MUS","MYE","MYJ","NGO","NGS","NJA","NKM","NRT","NTQ","OBO","OGN","OIM","OIR","OIT","OKA","OKD","OKE","OKI","OKJ","OKO","ONJ","QGU","RIS","RNJ","SDJ","SDS","SHB","SHI","SHM","SYO","TAK","TJH","TKN","TKS","TNE","TOY","TRA","TSJ","TTJ","UBJ","UEO","UKB","WKJ","YGJ"]);
+const AIRLINE_OPS = ["odpt.Operator:JAL", "odpt.Operator:ANA"];
+async function getJson(h, type, ops) {
+  const url = `${h.base}${type}?odpt:operator=${ops.join(",")}&acl:consumerKey=${encodeURIComponent(cfg[h.keyField])}`;
+  try {
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
+    const res = await fetch(url, {signal: ctl.signal, cache: "no-store"});
+    clearTimeout(to);
+    if (!res.ok) return {err: `HTTP ${res.status}${res.status === 401 || res.status === 403 ? "（トークン無効/権限なし）" : ""}`};
+    const json = await res.json();
+    return Array.isArray(json) ? {list: json} : {err: "想定外の応答"};
+  } catch (e) {
+    return {err: e.name === "AbortError" ? "タイムアウト" : "通信エラー（ネット接続/ブロックを確認）"};
+  }
+}
 async function fetchDir(dir) {
   if (cfg.demo) { store[dir] = {list: demoData(dir), fetchedAt: Date.now(), host: "demo"}; lastError[dir] = null; return; }
-  const type = dir === "arr" ? "odpt:FlightInformationArrival" : "odpt:FlightInformationDeparture";
+  const A = dir === "arr", type = A ? "odpt:FlightInformationArrival" : "odpt:FlightInformationDeparture";
   // 国内線（HND-JAT）と国際線（HND-TIAT、チャレンジ限定）は配信元が分かれることがあるので、トークンのある全ホストから取って合わせる
-  const tasks = HOSTS.filter(h => cfg[h.keyField]).map(async h => {
-    const url = `${h.base}${type}?odpt:operator=${OPERATORS.join(",")}&acl:consumerKey=${encodeURIComponent(cfg[h.keyField])}`;
-    try {
-      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
-      const res = await fetch(url, {signal: ctl.signal, cache: "no-store"});
-      clearTimeout(to);
-      if (!res.ok) return {h, err: `HTTP ${res.status}${res.status === 401 || res.status === 403 ? "（トークン無効/権限なし）" : ""}`};
-      const json = await res.json();
-      if (!Array.isArray(json)) return {h, err: "想定外の応答"};
-      return {h, list: json};
-    } catch (e) {
-      return {h, err: e.name === "AbortError" ? "タイムアウト" : "通信エラー（ネット接続/ブロックを確認）"};
-    }
-  });
-  if (!tasks.length) { lastError[dir] = "トークン未設定（S キーで設定）"; return; }
-  const results = await Promise.all(tasks), seen = new Set(), list = [], hosts = [], errs = [];
+  const hs = HOSTS.filter(h => cfg[h.keyField]);
+  if (!hs.length) { lastError[dir] = "トークン未設定（S キーで設定）"; return; }
+  const jobs = [];
+  for (const h of hs) for (const [kind, ops] of [["term", OPERATORS], ["air", AIRLINE_OPS]]) jobs.push(getJson(h, type, ops).then(r => ({h, kind, ...r})));
+  const results = await Promise.all(jobs), seen = new Set(), prim = [], air = [], hosts = new Set(), errs = [];
   for (const r of results) {
-    if (r.err) { errs.push(`${r.h.name}: ${r.err}`); continue; }
-    if (!r.list.length) { errs.push(`${r.h.name}: 0件`); continue; }
-    hosts.push(r.h.name);
+    if (r.err) { errs.push(`${r.h.name}${r.kind === "air" ? "（JAL/ANA）" : ""}: ${r.err}`); continue; }
     for (const rec of r.list) {
+      if (r.kind === "air" && tail(rec[A ? "odpt:arrivalAirport" : "odpt:departureAirport"]) !== "HND") continue;
       const id = rec["owl:sameAs"] || rec["@id"] || JSON.stringify(rec);
-      if (!seen.has(id)) { seen.add(id); list.push(rec); }
+      if (seen.has(id)) continue; seen.add(id);
+      (r.kind === "air" ? air : prim).push(rec); hosts.add(r.h.name);
     }
   }
-  if (!list.length) { lastError[dir] = errs.join(" / "); return; }
+  const nums = r => Array.isArray(r["odpt:flightNumber"]) ? r["odpt:flightNumber"] : [r["odpt:flightNumber"]].filter(Boolean);
+  const primNums = new Set(prim.flatMap(nums));
+  const list = prim.concat(air.filter(r => !nums(r).some(n => primNums.has(n))));
+  if (!list.length) { lastError[dir] = errs.length ? errs.join(" / ") : "0件（羽田の便が見つかりません）"; return; }
   const dates = list.map(r => r["dc:date"]).filter(Boolean).sort();
-  store[dir] = {list, fetchedAt: Date.now(), host: hosts.join("+"), dataDate: dates[dates.length - 1] || null,
+  store[dir] = {list, fetchedAt: Date.now(), host: [...hosts].join("+"), dataDate: dates[dates.length - 1] || null,
     ops: [...new Set(list.map(r => r["odpt:operator"]))]};
   lastError[dir] = null;
-  partialNote[dir] = errs.filter(e => !/0件$/.test(e)).join(" / ");
+  // 空港ターミナルのデータの失敗は常に表示。JAL/ANA はどこか1か所で取れていれば他ホストの失敗は表示しない（チャレンジ側に無い等）
+  const okKinds = new Set(results.filter(r => !r.err).map(r => r.kind));
+  partialNote[dir] = results.filter(r => r.err && (r.kind === "term" || !okKinds.has(r.kind))).map(r => `${r.h.name}${r.kind === "air" ? "（JAL/ANA）" : ""}: ${r.err}`).join(" / ");
 }
 const partialNote = {arr: "", dep: ""};
 
@@ -688,7 +706,7 @@ function renderBoard() {
     footer(dir, 0); return;
   }
   if (!rows.length) {
-    const noT3 = term === "T3" && store[dir] && store[dir].ops && !store[dir].ops.includes("odpt.Operator:HND-TIAT");
+    const noT3 = term === "T3" && store[dir] && store[dir].ops && !store[dir].ops.includes("odpt.Operator:HND-TIAT") && !store[dir].list.some(r => terminalOf(r, dir) === "3");
     rowsEl.innerHTML = `<div id="msg"><div>表示できる便がありません${noT3 ? "<br><small>第3ターミナル（国際線）のデータはチャレンジ限定です。設定で api-challenge.odpt.org 用のトークンを入れてください</small>" : term !== "ALL" ? "<br><small>（ターミナル情報が無い可能性があります。全ターミナルで確認してください）</small>" : ""}</div></div>`;
     footer(dir, 0); return;
   }
