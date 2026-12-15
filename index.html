@@ -413,29 +413,40 @@ let lastError = {arr: null, dep: null};
 async function fetchDir(dir) {
   if (cfg.demo) { store[dir] = {list: demoData(dir), fetchedAt: Date.now(), host: "demo"}; lastError[dir] = null; return; }
   const type = dir === "arr" ? "odpt:FlightInformationArrival" : "odpt:FlightInformationDeparture";
-  const errs = [];
-  for (const h of HOSTS) {
-    const key = cfg[h.keyField];
-    if (!key) continue;
-    const url = `${h.base}${type}?odpt:operator=${OPERATORS.join(",")}&acl:consumerKey=${encodeURIComponent(key)}`;
+  // 国内線（HND-JAT）と国際線（HND-TIAT、チャレンジ限定）は配信元が分かれることがあるので、トークンのある全ホストから取って合わせる
+  const tasks = HOSTS.filter(h => cfg[h.keyField]).map(async h => {
+    const url = `${h.base}${type}?odpt:operator=${OPERATORS.join(",")}&acl:consumerKey=${encodeURIComponent(cfg[h.keyField])}`;
     try {
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
       const res = await fetch(url, {signal: ctl.signal, cache: "no-store"});
       clearTimeout(to);
-      if (!res.ok) { errs.push(`${h.name}: HTTP ${res.status}${res.status === 401 || res.status === 403 ? "（トークン無効/権限なし）" : ""}`); continue; }
+      if (!res.ok) return {h, err: `HTTP ${res.status}${res.status === 401 || res.status === 403 ? "（トークン無効/権限なし）" : ""}`};
       const json = await res.json();
-      if (!Array.isArray(json)) { errs.push(`${h.name}: 想定外の応答`); continue; }
-      if (!json.length) { errs.push(`${h.name}: 0件`); continue; }
-      const dates = json.map(r => r["dc:date"]).filter(Boolean).sort();
-      store[dir] = {list: json, fetchedAt: Date.now(), host: h.name, dataDate: dates[dates.length - 1] || null};
-      lastError[dir] = null;
-      return;
+      if (!Array.isArray(json)) return {h, err: "想定外の応答"};
+      return {h, list: json};
     } catch (e) {
-      errs.push(`${h.name}: ${e.name === "AbortError" ? "タイムアウト" : "通信エラー（ネット接続/ブロックを確認）"}`);
+      return {h, err: e.name === "AbortError" ? "タイムアウト" : "通信エラー（ネット接続/ブロックを確認）"};
+    }
+  });
+  if (!tasks.length) { lastError[dir] = "トークン未設定（S キーで設定）"; return; }
+  const results = await Promise.all(tasks), seen = new Set(), list = [], hosts = [], errs = [];
+  for (const r of results) {
+    if (r.err) { errs.push(`${r.h.name}: ${r.err}`); continue; }
+    if (!r.list.length) { errs.push(`${r.h.name}: 0件`); continue; }
+    hosts.push(r.h.name);
+    for (const rec of r.list) {
+      const id = rec["owl:sameAs"] || rec["@id"] || JSON.stringify(rec);
+      if (!seen.has(id)) { seen.add(id); list.push(rec); }
     }
   }
-  lastError[dir] = errs.length ? errs.join(" / ") : "トークン未設定（S キーで設定）";
+  if (!list.length) { lastError[dir] = errs.join(" / "); return; }
+  const dates = list.map(r => r["dc:date"]).filter(Boolean).sort();
+  store[dir] = {list, fetchedAt: Date.now(), host: hosts.join("+"), dataDate: dates[dates.length - 1] || null,
+    ops: [...new Set(list.map(r => r["odpt:operator"]))]};
+  lastError[dir] = null;
+  partialNote[dir] = errs.filter(e => !/0件$/.test(e)).join(" / ");
 }
+const partialNote = {arr: "", dep: ""};
 
 /* ---------- 行データへ変換 ---------- */
 const DONE = new Set(["Arrived", "Departed", "Takeoff", "Landed", "LeftGate", "BaggageAvailable"]);
@@ -677,7 +688,8 @@ function renderBoard() {
     footer(dir, 0); return;
   }
   if (!rows.length) {
-    rowsEl.innerHTML = `<div id="msg"><div>表示できる便がありません${term !== "ALL" ? "<br><small>（ターミナル情報が無い可能性があります。全ターミナルで確認してください）</small>" : ""}</div></div>`;
+    const noT3 = term === "T3" && store[dir] && store[dir].ops && !store[dir].ops.includes("odpt.Operator:HND-TIAT");
+    rowsEl.innerHTML = `<div id="msg"><div>表示できる便がありません${noT3 ? "<br><small>第3ターミナル（国際線）のデータはチャレンジ限定です。設定で api-challenge.odpt.org 用のトークンを入れてください</small>" : term !== "ALL" ? "<br><small>（ターミナル情報が無い可能性があります。全ターミナルで確認してください）</small>" : ""}</div></div>`;
     footer(dir, 0); return;
   }
   rowsEl.innerHTML = rows.map(r => rowHtml(r, l, A)).join(""); fitText();   // 縮小後の行の高さでページ分けする
@@ -778,6 +790,7 @@ function footer(dir, n) {
   if (n) parts.push(`${n}便`);
   if (pageCount > 1) parts.push(`ページ ${pageIdx + 1}/${pageCount}`);
   if (cfg.views.length > 1) parts.push(`画面 ${viewIdx % cfg.views.length + 1}/${cfg.views.length}`);
+  if (!cfg.demo && s && partialNote[dir]) parts.push(`<span class="err">一部取得失敗: ${esc(partialNote[dir])}</span>`);
   if (lastError[dir] && s) parts.push(`<span class="err">更新失敗: ${esc(lastError[dir])}（前回のデータを表示中）</span>`);
   if (cfg.weather && wxErr) parts.push(`<span class="err">${esc(wxErr)}</span>`);
   parts.push("出典: ODPT（公共交通オープンデータセンター）" + (cfg.weather ? "／天気: Open-Meteo.com" : "") + (cfg.hndLogo ? "／ロゴ: 羽田空港公式サイト" : "") + (cfg.logoCdn ? "／ロゴ: Soaring Symbols・各社公式サイト" : "") + "／非公式表示");
