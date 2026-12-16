@@ -48,9 +48,10 @@
   .lab{display:grid;font-size:.72em;color:var(--label);line-height:1.15;font-weight:700}
   .lab span{display:block;font-weight:500}
   #head .L{border-bottom:.18em solid var(--lime)}
-  #head .L .lab{grid-template-columns:5.6em 5.6em minmax(0,1fr);column-gap:.42em;padding-left:.35em}
-  #head .L .lab>div:nth-child(-n+2){text-align:right;padding-right:.4em}
-  #head .L .lab>div:nth-child(3){padding-left:.45em}
+  /* 見出しは .lab で文字が .72 倍なので、行（.row .L）と同じ幅になるよう em を .72 で割る */
+  #head .L .lab{grid-template-columns:calc(5.6em/.72) calc(5.6em/.72) minmax(0,1fr);column-gap:calc(.3em/.72);padding-left:calc(.25em/.72)}
+  #head .L .lab>div:nth-child(-n+2){text-align:right;padding-right:.5em}
+  #head .L .lab>div:nth-child(3){padding-left:.58em}
   #clock{font-size:2.6em;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;line-height:1;padding:.05em 0 .2em}
   /* 行 */
   #rows{flex:1;overflow:hidden;position:relative;margin-top:.3em}
@@ -87,6 +88,8 @@
   .rmk .bar{width:.3em;align-self:stretch;margin:.15em 0;flex:none}
   .rmk.on .bar{background:var(--yel)}
   .rmk span{font-size:1.12em}
+  .fls .opby{font-size:.78em;font-weight:700;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fls .opby .sec{font-size:.9em}
   .rmk>span{flex:1 1 0;overflow:hidden;text-overflow:ellipsis}
   .rmk.on span{color:var(--yel)}
   .rmk .sec{font-size:.95em}
@@ -371,7 +374,8 @@ function toMin(v) {
   return m ? ((+m[1]) % 24) * 60 + (+m[2]) : null;
 }
 const fmt = m => m == null ? "" : `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-function rel(m, now) { if (m == null) return null; let d = m - now; if (d < -720) d += 1440; if (d >= 720) d -= 1440; return d; }
+// 日付またぎは深夜帯どうしの時だけ（以前は12時間以上前をすべて「翌日」扱いにしていて、夜に朝の便が出ていた）
+function rel(m, now) { if (m == null) return null; let d = m - now; if (d < -720 && m < 360) d += 1440; if (d >= 720 && now < 360) d -= 1440; return d; }
 
 function terminalOf(rec, dir) {
   const v = rec[dir === "arr" ? "odpt:arrivalAirportTerminal" : "odpt:departureAirportTerminal"];
@@ -440,6 +444,7 @@ async function fetchDir(dir) {
   // 国内線（HND-JAT）と国際線（HND-TIAT、チャレンジ限定）は配信元が分かれることがあるので、トークンのある全ホストから取って合わせる
   const hs = HOSTS.filter(h => cfg[h.keyField]);
   if (!hs.length) { lastError[dir] = "トークン未設定（S キーで設定）"; return; }
+  fetchLateSchedule();   // 1日1回。待たずに進める（取れたら次の描画から深夜便が出る）
   const jobs = [];
   for (const h of hs) for (const [kind, ops] of [["term", OPERATORS], ["air", AIRLINE_OPS]]) jobs.push(getJson(h, type, ops).then(r => ({h, kind, ...r})));
   const results = await Promise.all(jobs), seen = new Set(), prim = [], air = [], hosts = new Set(), errs = [];
@@ -469,6 +474,62 @@ const partialNote = {arr: "", dep: ""};
 /* ---------- 行データへ変換 ---------- */
 const DONE = new Set(["Arrived", "Departed", "Takeoff", "Landed", "LeftGate", "BaggageAvailable"]);
 const QUIET = new Set(["OnTime", "EstimatedArrival", "EstimatedDeparture", "Unknown", "Other", ""]);   // 備考に出さない状態
+// 到着便のデータに、出発地で乗る人向けの案内（搭乗手続き・保安検査など）が入っていることがあるので、到着では出さない
+const BOARDING_INFO = /搭乗手続|保安検査|チェックイン|check-?in|security/i;
+function arrInfoFilter(A, info) {
+  if (!A || !info) return info;
+  return BOARDING_INFO.test(typeof info === "string" ? info : Object.values(info).join(" ")) ? null : info;
+}
+// ANA のデータは運航会社を持たない。羽田で ANA 便名の便が第1ターミナルに出るのはスターフライヤー運航のコードシェア便だけ
+function operatedBy(r, term) {
+  if (term === "1" && tail(r["odpt:operator"]) === "ANA")
+    return {ja: "スターフライヤー運航", en: "Operated by StarFlyer", ko: "스타플라이어 운항", zh: "星悦航空运营"};
+  return null;
+}
+
+/* ---------- 深夜便（第3ターミナルの時刻表から、日付が変わった後 0〜6時の便を前もって出す） ---------- */
+const lateSched = {day: "", list: [], busy: false};
+const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function jstDate(offsetDays) {   // 東京の日付 {iso: "YYYY-MM-DD", wd: 曜日番号}
+  const d = new Date(Date.now() + 9 * 3600e3 + offsetDays * 86400e3);
+  return {iso: d.toISOString().slice(0, 10), wd: d.getUTCDay()};
+}
+async function fetchLateSchedule() {
+  const h = HOSTS.find(x => x.keyField === "key2");
+  if (cfg.demo || !cfg.key2 || lateSched.busy || lateSched.day === jstDate(0).iso) return;
+  lateSched.busy = true;
+  try {
+    const r = await getJson(h, "odpt:FlightSchedule", ["odpt.Operator:HND-TIAT"]);
+    if (!r.err) { lateSched.list = r.list; lateSched.day = jstDate(0).iso; }
+  } finally { lateSched.busy = false; }
+}
+function lateNightRows(dir, termFilter, now, have) {
+  if (!lateSched.list.length || now < 18 * 60) return [];          // 夕方以降だけ、翌日 0〜6 時の便を足す
+  if (termFilter !== "ALL" && termFilter !== "T3") return [];
+  const A = dir === "arr", tm = jstDate(1), out = [];
+  for (const s of lateSched.list) {
+    if (tail(s[A ? "odpt:destinationAirport" : "odpt:originAirport"]) !== "HND") continue;
+    for (const o of s["odpt:flightScheduleObject"] || []) {
+      const t = toMin(o[A ? "odpt:destinationTime" : "odpt:originTime"]);
+      if (t == null || t >= 360) continue;
+      // 到着は出発地の曜日＋日数差で、羽田に着く日が翌日になるものだけ
+      const dd = A ? (+o["odpt:destinationDayDifference"] || 0) : (+o["odpt:originDayDifference"] || 0);
+      if ((WD.indexOf(tail(s["odpt:calendar"])) + dd) % 7 !== tm.wd) continue;
+      const from = (o["odpt:isValidFrom"] || "").slice(0, 10), to = (o["odpt:isValidTo"] || "9999").slice(0, 10);
+      const day = A && dd ? jstDate(1 - dd).iso : tm.iso;   // 時刻表の有効期間は出発地の日付で見る
+      if ((from && day < from) || day > to) continue;
+      const nums = [].concat(o["odpt:flightNumber"] || []);
+      if (!nums.length || nums.some(n => have.has(n))) continue;
+      nums.forEach(n => have.add(n));
+      out.push({sort: rel(t, now), sched: t, changed: null,
+        place: tail(s[A ? "odpt:originAirport" : "odpt:destinationAirport"]), via: [],
+        nums, airline: tail(o["odpt:airline"]), gate: "", code: "", term: "3",
+        info: {ja: "翌日（時刻表）", en: "Tomorrow (timetable)", ko: "내일 (시간표)", zh: "明天（时刻表）"}});
+    }
+  }
+  return out;
+}
+
 function toRows(dir, termFilter) {
   const src = store[dir]; if (!src) return null;
   const now = nowJst().min, A = dir === "arr";
@@ -482,7 +543,10 @@ function toRows(dir, termFilter) {
     const est = toMin(r[A ? "odpt:estimatedArrivalTime" : "odpt:estimatedDepartureTime"]);
     const act = toMin(r[A ? "odpt:actualArrivalTime" : "odpt:actualDepartureTime"]);
     const code = tail(r["odpt:flightStatus"]);
-    const changed = act ?? est, eff = changed ?? sched, d = rel(eff, now);
+    const changed = act ?? est, eff = changed ?? sched;
+    let d = rel(eff, now);
+    // rel は12時間以上前を「翌日」とみなすが、着いた／出た／欠航の便や実績時刻のある便は未来にならない（夜に朝の到着済み便が出ないように）
+    if (d != null && d > 5 && (act != null || DONE.has(code) || code === "Cancelled")) d -= 1440;
     if (d != null && d < -cfg.keep && (DONE.has(code) || code === "Cancelled" || d < -180)) continue;
     const nums = Array.isArray(r["odpt:flightNumber"]) ? r["odpt:flightNumber"] : [r["odpt:flightNumber"]].filter(Boolean);
     rows.push({
@@ -492,9 +556,11 @@ function toRows(dir, termFilter) {
       via: (r["odpt:viaAirport"] || []).map(tail),
       nums, airline: tail(r["odpt:airline"]),
       gate: r[A ? "odpt:arrivalGate" : "odpt:departureGate"] || "",
-      code, info: r["odpt:flightInformationSummary"] || r["odpt:flightInformationText"] || null, term,
+      code, info: arrInfoFilter(A, r["odpt:flightInformationSummary"] || r["odpt:flightInformationText"] || null), term, opBy: operatedBy(r, term),
     });
   }
+  // 同じ便名は毎日飛ぶので、今日の実データ（けさの同じ便）とは突き合わせない
+  rows.push(...lateNightRows(dir, termFilter, now, new Set()));
   rows.sort((a, b) => a.sort - b.sort);
   return rows;
 }
@@ -641,7 +707,8 @@ function rmkHtml(r, l) {
   return `<div class="rmk${on ? " on" : ""}${blink}"><i class="bar"></i><span>${esc(ja)}${sec && sec !== ja ? `<span class="sec ${LCLS(l)}"> ${esc(sec)}</span>` : ""}</span></div>`;
 }
 function rowHtml(r, l, A) {
-  const fls = (r.nums.length ? r.nums : ["—"]).map(n => `<div class="f">${logoHtml(n, r.airline)}<span class="fn">${esc(n)}</span></div>`).join("");
+  const fls = (r.nums.length ? r.nums : ["—"]).map(n => `<div class="f">${logoHtml(n, r.airline)}<span class="fn">${esc(n)}</span></div>`).join("")
+    + (r.opBy ? `<div class="f opby">${esc(r.opBy.ja)}${l && r.opBy[l] ? `<span class="sec ${LCLS(l)}"> ${esc(r.opBy[l])}</span>` : ""}</div>` : "");
   const on = r.code && !QUIET.has(r.code);
   return `<div class="row cols${A ? "" : " dep"}">
     <div class="L"><i class="mk${on ? " on" : ""}"></i><div class="t">${fmt(r.sched)}</div><div class="t c">${fmt(r.changed)}</div><div class="place">${placeHtml(r.place, l)}${wxIcon(r.place)}</div></div>
