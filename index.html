@@ -269,7 +269,8 @@
   </fieldset>
   <fieldset><legend>表示</legend>
     <label>データ更新間隔（秒、30以上） <input type="number" id="s_refresh" min="30" max="600"></label>
-    <label>到着済みの便を残す時間（分・手荷物受取が終わるまでの目安。出発済みの便はすぐ消えます） <input type="number" id="s_keep" min="0" max="180"></label>
+    <label>到着済みの便を残す時間（分・手荷物受取が終わるまでの目安） <input type="number" id="s_keepArr" min="0" max="180"></label>
+    <label>出発済みの便を残す時間（分・0 = 出発済みになったらすぐ消す） <input type="number" id="s_keepDep" min="0" max="180"></label>
     <label>ページ送り間隔（秒） <input type="number" id="s_page" min="3" max="120"></label>
     <label>文字の大きさ（1.0 = 標準） <input type="number" id="s_scale" min="0.5" max="3" step="0.05"></label>
   </fieldset>
@@ -304,11 +305,11 @@ const HOSTS = [
   {name: "api-challenge.odpt.org", base: "https://api-challenge.odpt.org/api/v4/", keyField: "key2"},
 ];
 const VIEWS = [];
-for (const t of ["ALL", "T1", "T2", "T3"]) for (const d of ["arr", "dep"]) VIEWS.push(`${t}-${d}`);
+for (const t of ["ALL", "T1", "T2", "T2I", "T3"]) for (const d of ["arr", "dep"]) VIEWS.push(`${t}-${d}`);
 const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
 const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keep: 20, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, local: false};
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, local: false};
 // 羽田空港公式サイトの案内板用ロゴ（画像はリポジトリに置かず、閲覧時に各自のブラウザが公式サイトから直接読み込む）
 const HND_TILE = "https://tokyo-haneda.com/site_resource/flight/img/logo/";
 const HND_TILES = {"6J":"SNJ","NH":"ANA","BC":"SKY","JL":"JAL","7G":"SFJ","HD":"ADO","EK":"UAE","AC":"ACA","TG":"THA","UA":"UAL","PG":"BKP","UL":"ALK","AA":"AAL","AS":"ASA","KC":"KZR","6E":"IGO","QF":"QFA","QR":"QTR","LA":"LAN","SQ":"SIA","LH":"DLH","TK":"THY","OZ":"AAR","KE":"KAL","BA":"BAW","MM":"APJ","AF":"AFR","UO":"HKE","CX":"CPA","GS":"GCR","TR":"TGW","PR":"PAL","VJ":"VJC","IT":"TTW","CI":"CAL","AY":"FIN","AI":"AIC","VA":"VOZ","MU":"CES","FM":"CSH","CA":"CCA","CZ":"CSN","NZ":"ANZ","SC":"CDG","BR":"EVA","SK":"SAS","FJ":"FJI","LY":"ELY","MH":"MAS","GA":"GIA","ET":"ETH","AZ":"ITY","DL":"DAL","VN":"HVN","HO":"DKH","KL":"KLM","D7":"XAX"};
@@ -317,10 +318,15 @@ const LS = "hndBoard.v1", LS_LOGO = "hndBoard.logos.v1";
 /* ---------- 設定 ---------- */
 function loadCfg() {
   let c = {...DEFAULTS};
-  try { Object.assign(c, JSON.parse(localStorage.getItem(LS) || "{}")); } catch (e) {}
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS) || "{}");
+    if (saved.keep != null && saved.keepArr == null) saved.keepArr = saved.keep;   // 以前の共通の「残す時間」は到着に引き継ぐ
+    Object.assign(c, saved);
+  } catch (e) {}
   const q = new URLSearchParams(location.search);
   if (q.get("views") || q.get("view")) c.views = (q.get("views") || q.get("view")).split(",").map(normView).filter(Boolean);
-  for (const k of ["rotate", "refresh", "keep", "page", "scale", "langsec"]) if (q.has(k) && !isNaN(+q.get(k))) c[k] = +q.get(k);
+  if (q.has("keep") && !isNaN(+q.get("keep"))) c.keepArr = c.keepDep = +q.get("keep");
+  for (const k of ["rotate", "refresh", "keepArr", "keepDep", "page", "scale", "langsec"]) if (q.has(k) && !isNaN(+q.get(k))) c[k] = +q.get(k);
   if (q.has("lang")) c.lang = q.get("lang");
   if (q.has("style")) c.style = q.get("style");
   if (q.has("weather")) c.weather = q.get("weather") !== "0";
@@ -337,7 +343,9 @@ function sanitize(c) {
   if (!c.views.length) c.views = ["ALL-arr"];
   c.refresh = Math.max(30, +c.refresh || 60);
   c.rotate = Math.max(0, +c.rotate || 0);
-  c.keep = Math.max(0, +c.keep || 0);
+  c.keepArr = Math.min(180, Math.max(0, +c.keepArr || 0));
+  c.keepDep = Math.min(180, Math.max(0, +c.keepDep || 0));
+  delete c.keep;
   c.page = Math.max(3, +c.page || 10);
   c.scale = Math.min(3, Math.max(0.5, +c.scale || 1));
   c.langsec = Math.max(3, +c.langsec || 8);
@@ -347,14 +355,14 @@ function sanitize(c) {
 }
 function normView(v) {
   v = String(v || "").trim().toUpperCase().replace("_", "-");
-  const m = v.match(/^(ALL|T?([123]))-(ARR|DEP)$/);
-  if (!m) return null;
-  return `${m[1] === "ALL" ? "ALL" : "T" + m[2]}-${m[3].toLowerCase()}`;
+  const m = v.match(/^(ALL|T?([123])(I)?)-(ARR|DEP)$/);
+  if (!m || (m[3] && m[2] !== "2")) return null;   // 国内線／国際線に分けるのは第2ターミナルだけ（T2I）
+  return `${m[1] === "ALL" ? "ALL" : "T" + m[2] + (m[3] ? "I" : "")}-${m[4].toLowerCase()}`;
 }
 function saveCfg(c) {
   try {
     localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views, rotate: c.rotate,
-      refresh: c.refresh, keep: c.keep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, local: c.local}));
+      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, local: c.local}));
   } catch (e) {}
 }
 let cfg = loadCfg();
@@ -404,7 +412,7 @@ let langIdx = 0;
 function secLang(term) {
   if (cfg.lang === "none") return null;
   if (["en", "ko", "zh"].includes(cfg.lang)) return cfg.lang;
-  if (cfg.lang === "cycle" || term === "T3") return CYCLE[langIdx % CYCLE.length];
+  if (cfg.lang === "cycle" || isIntlView(term)) return CYCLE[langIdx % CYCLE.length];
   return "en";
 }
 const LCLS = l => l === "ko" ? "ko" : l === "zh" ? "zh" : "";
@@ -555,12 +563,23 @@ function lateNightRows(dir, termFilter, now, have) {
       nums.forEach(n => have.add(n));
       out.push({sort: rel(t, now), sched: t, changed: null,
         place: tail(s[A ? "odpt:originAirport" : "odpt:destinationAirport"]), via: [],
-        nums, airline: tail(o["odpt:airline"]), gate: "", code: "", term: "3",
-        info: {ja: "翌日（時刻表）", en: "Tomorrow (timetable)", ko: "내일 (시간표)", zh: "明天（时刻表）"}});
+        nums, airline: tail(o["odpt:airline"]), gate: "", code: "", term: "3", info: null});
     }
   }
   return out;
 }
+
+// 画面のターミナル指定: ALL / T1 / T2（第2の国内線）/ T2I（第2の国際線）/ T3
+function termMatch(filter, term, place) {
+  if (filter === "ALL") return true;
+  const dom = !place || JP_AIRPORTS.has(place);
+  if (filter === "T2") return term === "2" && dom;
+  if (filter === "T2I") return term === "2" && !dom;
+  return term === filter.slice(1);
+}
+const TERM_JA = t => t === "ALL" ? "全ターミナル" : t === "T2I" ? "第2ターミナル 国際線" : `第${t.slice(1)}ターミナル`;
+const TERM_EN = t => t === "ALL" ? "All Terminals" : t === "T2I" ? "Terminal 2 International" : `Terminal ${t.slice(1)}`;
+const isIntlView = t => t === "T3" || t === "T2I";
 
 function toRows(dir, termFilter) {
   const src = store[dir]; if (!src) return null;
@@ -570,7 +589,7 @@ function toRows(dir, termFilter) {
     const id = r["owl:sameAs"] || r["@id"] || JSON.stringify(r["odpt:flightNumber"]) + r[A ? "odpt:scheduledArrivalTime" : "odpt:scheduledDepartureTime"];
     if (seen.has(id)) continue; seen.add(id);
     const term = terminalOf(r, dir);
-    if (termFilter !== "ALL" && term !== termFilter.slice(1)) continue;
+    if (!termMatch(termFilter, term, tail(r[A ? "odpt:originAirport" : "odpt:destinationAirport"]))) continue;
     const sched = toMin(r[A ? "odpt:scheduledArrivalTime" : "odpt:scheduledDepartureTime"]);
     const est = toMin(r[A ? "odpt:estimatedArrivalTime" : "odpt:estimatedDepartureTime"]);
     const act = toMin(r[A ? "odpt:actualArrivalTime" : "odpt:actualDepartureTime"]);
@@ -579,9 +598,10 @@ function toRows(dir, termFilter) {
     let d = rel(eff, now);
     // rel は12時間以上前を「翌日」とみなすが、着いた／出た／欠航の便や実績時刻のある便は未来にならない（夜に朝の到着済み便が出ないように）
     if (d != null && d > 5 && (act != null || DONE.has(code) || code === "Cancelled")) d -= 1440;
-    // 出発は出発済みになった時点で消す。到着は到着後、手荷物受取が終わるころ（設定の分数）まで残す
-    if (!A && (code === "Departed" || code === "Takeoff" || code === "LeftGate")) continue;
-    if (d != null && d < -cfg.keep && (DONE.has(code) || code === "Cancelled" || d < -180)) continue;
+    // 出発済み／到着済みの便を残す時間は、出発・到着で別々に設定（出発は 0 分＝出発済みになったらすぐ消す）
+    const keep = A ? cfg.keepArr : cfg.keepDep;
+    if (!A && keep === 0 && (code === "Departed" || code === "Takeoff" || code === "LeftGate")) continue;
+    if (d != null && d < -keep && (DONE.has(code) || code === "Cancelled" || d < -180)) continue;
     const nums = Array.isArray(r["odpt:flightNumber"]) ? r["odpt:flightNumber"] : [r["odpt:flightNumber"]].filter(Boolean);
     rows.push({
       sort: rel(sched ?? eff, now) ?? 9999, sched,
@@ -796,7 +816,7 @@ function renderBoard() {
   $("icon").innerHTML = A ? ICON_ARR : ICON_DEP;
   $("title").textContent = T[dir].ja;
   $("title2").innerHTML = l ? `<span class="${LCLS(l)}">${esc(T[dir][l])}</span>` : "";
-  $("term").textContent = term === "ALL" ? "全ターミナル" : `第${term.slice(1)}ターミナル`;
+  $("term").textContent = TERM_JA(term);
   $("labL").innerHTML = `<div>${lab("sched", l)}</div><div>${lab("chg", l)}</div><div>${lab(A ? "from" : "to", l)}</div>`;
   $("labF").innerHTML = `<div style="padding-left:.2em">${lab("fl", l)}</div>`;
   $("labG").innerHTML = `<div>${lab("gate", l)}</div>`;
@@ -843,7 +863,7 @@ function statusJa(r) {
 const ICON_Y_ARR = '<svg viewBox="0 0 64 52" fill="#1a1a1a"><path d="M6 46h52v4H6z"/><path d="M8 10l6-2 12 14 14 4c4 1 9 4 10 7 1 2-2 3-5 2L10 24l-2-12z"/></svg>';
 const ICON_Y_DEP = '<svg viewBox="0 0 64 52" fill="#1a1a1a"><path d="M6 46h52v4H6z"/><path d="M6 32l5-2 7 5 12-6-14-14 6-2 20 10 10-5c4-2 7-1 7 1s-2 4-6 6L18 40z"/></svg>';
 function classicHead(term, A) {
-  const tj = term === "ALL" ? "全ターミナル" : `第${term.slice(1)} 旅客ターミナルビル`, te = term === "ALL" ? "All Terminals" : `Terminal ${term.slice(1)}`;
+  const tj = term === "ALL" ? "全ターミナル" : term === "T2I" ? "第2旅客ターミナルビル 国際線" : `第${term.slice(1)} 旅客ターミナルビル`, te = TERM_EN(term);
   const L = (j, e) => `<div>${j}<span>${e}</span></div>`;
   return `<div class="ch"><div class="ttl"><div class="ic">${A ? ICON_Y_ARR : ICON_Y_DEP}</div><div class="j">${A ? "到着" : "出発"}</div>
     <div class="e">${A ? "Arrivals" : "Departures"}</div><div class="tm">(${esc(tj)}<small>${esc(te)}</small>)</div></div>
@@ -878,14 +898,14 @@ function renderDom(st, term, dir) {
   const A = dir === "arr", rowsEl = $("rows");
   const head = () => { $("head2").innerHTML = st === "classic" ? classicHead(term, A) : modernHead(A); };
   if (st === "modern") {
-    $("sTerm").textContent = term === "ALL" ? "Haneda" : `Terminal ${term.slice(1)}`;
-    const kind = term === "T3" ? ["国際線", "International"] : term === "ALL" ? ["", ""] : ["国内線", "Domestic"];
+    $("sTerm").textContent = term === "ALL" ? "Haneda" : `Terminal ${term.slice(1, 2)}`;
+    const kind = isIntlView(term) ? ["国際線", "International"] : term === "ALL" ? ["", ""] : ["国内線", "Domestic"];
     $("sKind").textContent = kind[0] + (A ? "到着" : "出発");
     $("sKindEn").textContent = (kind[1] ? kind[1] + " " : "") + (A ? "Arrivals" : "Departures");
   }
   head();
   // 国内線の案内板なので国内線だけ（第2ターミナルには国際線の出発・到着もあり、データ上は Terminal2 になる）
-  const all = toRows(dir, term), base = all && term !== "ALL" && term !== "T3" ? all.filter(r => !r.place || JP_AIRPORTS.has(r.place)) : all;
+  const base = toRows(dir, term);   // T2 は国内線だけ、T2I は国際線だけ（termMatch）
   if (base == null || !base.length) {
     if (base != null) showEnded(rowsEl, term);
     else rowsEl.innerHTML = `<div id="msg"><div>${lastError[dir] ? "データを取得できませんでした<br><small>" + esc(lastError[dir]) + "</small>" : "読み込み中…"}</div></div>`;
@@ -965,7 +985,7 @@ document.addEventListener("dblclick", e => { if (!e.target.closest("#settings"))
 function toggleFs() { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
 $("gear").onclick = openSettings;
 
-const VIEW_LABEL = v => { const [t, d] = v.split("-"); return `${t === "ALL" ? "全T" : t} ${d === "arr" ? "到着" : "出発"}`; };
+const VIEW_LABEL = v => { const [t, d] = v.split("-"); return `${t === "ALL" ? "全T" : t === "T2" ? "T2国内線" : t === "T2I" ? "T2国際線" : t} ${d === "arr" ? "到着" : "出発"}`; };
 $("s_views").innerHTML = VIEWS.map(v => `<label><input type="checkbox" value="${v}"> ${VIEW_LABEL(v)}</label>`).join("");
 function drawLogoList() {
   const ks = Object.keys(LOGOS).sort();
@@ -974,7 +994,7 @@ function drawLogoList() {
 function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo; $("s_local").checked = !!cfg.local;
   [...$("s_views").querySelectorAll("input")].forEach(i => i.checked = cfg.views.includes(i.value));
-  $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keep").value = cfg.keep;
+  $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keepArr").value = cfg.keepArr; $("s_keepDep").value = cfg.keepDep;
   $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; $("s_style").value = cfg.style; $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_langsec").value = cfg.langsec;
   drawLogoList();
   $("settings").classList.add("open");
@@ -986,7 +1006,7 @@ $("sf").onsubmit = e => {
   cfg = sanitize({
     key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked, local: $("s_local").checked,
     views: [...$("s_views").querySelectorAll("input:checked")].map(i => i.value),
-    rotate: $("s_rotate").value, refresh: $("s_refresh").value, keep: $("s_keep").value, page: $("s_page").value,
+    rotate: $("s_rotate").value, refresh: $("s_refresh").value, keepArr: $("s_keepArr").value, keepDep: $("s_keepDep").value, page: $("s_page").value,
     scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, langsec: $("s_langsec").value,
   });
   saveCfg(cfg); applyScale(); viewIdx = 0; pageIdx = 0; store.arr = store.dep = null; closeSettings(); startTimers(); refresh();

@@ -121,8 +121,6 @@ def to_odpt(f, arr, cities, today):
         info.append(st["text"])
     if st.get("reason"):
         info.append(st["reason"])
-    if (d.get("key") or "") > today:
-        info.append("翌日")
     if info:
         rec["odpt:flightInformationText"] = {"ja": " ".join(info)}
     gates = [i.get("name") for o in f.get("options", []) if o.get("type") in ("gate", "gateDep", "exitGate")
