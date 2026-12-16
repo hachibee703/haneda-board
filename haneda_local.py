@@ -121,8 +121,16 @@ def to_odpt(f, arr, cities, today):
         info.append(st["text"])
     if st.get("reason"):
         info.append(st["reason"])
+    if code == "PostponedTomorrow" and chg:   # 例: 23:30 発が翌日 07:00 発に変更
+        rec["odpt:flightInformationText"] = {"ja": f"翌日 {chg} に変更", "en": f"Rescheduled to {chg} tomorrow",
+                                             "ko": f"다음날 {chg}(으)로 변경", "zh": f"改为次日 {chg}"}
+        return _gates(rec, f, arr)
     if info:
         rec["odpt:flightInformationText"] = {"ja": " ".join(info)}
+    return _gates(rec, f, arr)
+
+
+def _gates(rec, f, arr):
     gates = [i.get("name") for o in f.get("options", []) if o.get("type") in ("gate", "gateDep", "exitGate")
              for i in o.get("items", []) if i.get("name")]
     if gates:

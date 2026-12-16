@@ -753,6 +753,8 @@ function rmkHtml(r, l) {
   if (r.code && !QUIET.has(r.code)) {
     const s = STATUSES[r.code];
     ja = s ? s[0] : r.code; sec = s && l ? s[LANGS.indexOf(l)] : ""; on = true;
+    // 「翌日運行」は変更後の時刻がわかるお知らせ（例: 翌日 07:00 に変更）があればそちらを出す
+    if (r.code === "PostponedTomorrow" && r.info && r.info.ja) { ja = r.info.ja; sec = l ? pick(r.info, l) : ""; }
   } else if (r.info && (r.info.ja || r.info.en)) {
     ja = r.info.ja || r.info.en; sec = l ? pick(r.info, l) : "";
   } else if (r.nums.length > 1) {
@@ -801,6 +803,20 @@ function fitText() {
     }
   }
 }
+// 行を画面の高さでページに分ける。最後のページが少ししか埋まらないときは、前のページの終わりの便も入れて画面いっぱいにする
+function paginate(rowsEl, withMargin) {
+  const avail = rowsEl.getBoundingClientRect().height, hs = [...rowsEl.children].map(el =>
+    el.getBoundingClientRect().height + (withMargin ? parseFloat(getComputedStyle(el).marginBottom || 0) : 0));
+  const pages = []; let cur = [], h = 0;
+  hs.forEach((eh, i) => { if (cur.length && h + eh > avail - 1) { pages.push(cur); cur = []; h = 0; } cur.push(i); h += eh; });
+  if (cur.length) pages.push(cur);
+  if (pages.length > 1) {
+    const last = pages[pages.length - 1];
+    let lh = last.reduce((s, i) => s + hs[i], 0);
+    for (let i = last[0] - 1; i >= 0 && lh + hs[i] <= avail - 1; i--) { last.unshift(i); lh += hs[i]; }
+  }
+  return pages;
+}
 function renderBoard() {
   const [term0, dir0] = currentView().split("-");
   const st = styleFor(term0, dir0);
@@ -834,14 +850,7 @@ function renderBoard() {
     footer(dir, 0); return;
   }
   rowsEl.innerHTML = rows.map(r => rowHtml(r, l, A)).join(""); fitText();   // 縮小後の行の高さでページ分けする
-  const avail = rowsEl.getBoundingClientRect().height, pages = [];
-  let cur = [], h = 0;
-  [...rowsEl.children].forEach((el, i) => {
-    const cs = getComputedStyle(el), eh = el.getBoundingClientRect().height + parseFloat(cs.marginBottom || 0);
-    if (cur.length && h + eh > avail - 1) { pages.push(cur); cur = []; h = 0; }
-    cur.push(i); h += eh;
-  });
-  if (cur.length) pages.push(cur);
+  const pages = paginate(rowsEl, true);
   pageCount = pages.length; if (pageIdx >= pageCount) pageIdx = 0;
   rowsEl.innerHTML = pages[pageIdx].map(i => rowHtml(rows[i], l, A)).join("");
   footer(dir, rows.length);
@@ -857,6 +866,7 @@ function expandRows(rows) {
 const splitNum = n => { const m = String(n).match(/^([A-Z0-9]{2})\s*(\d+[A-Z]?)$/i); return m ? [m[1].toUpperCase(), m[2]] : ["", String(n)]; };
 function statusJa(r) {
   if (r.cs) return "";
+  if (r.code === "PostponedTomorrow" && r.info && r.info.ja) return r.info.ja;
   if (r.code && !QUIET.has(r.code)) return (STATUSES[r.code] || [r.code])[0];
   return r.info && r.info.ja ? r.info.ja : "";
 }
@@ -913,10 +923,7 @@ function renderDom(st, term, dir) {
   }
   const rows = expandRows(base), rh = r => st === "classic" ? classicRow(r, A) : modernRow(r);
   rowsEl.innerHTML = rows.map(rh).join(""); fitText();
-  const avail = rowsEl.getBoundingClientRect().height, pages = [];
-  let cur = [], h = 0;
-  [...rowsEl.children].forEach((el, i) => { const eh = el.getBoundingClientRect().height; if (cur.length && h + eh > avail - 1) { pages.push(cur); cur = []; h = 0; } cur.push(i); h += eh; });
-  if (cur.length) pages.push(cur);
+  const pages = paginate(rowsEl, false);
   pageCount = pages.length; if (pageIdx >= pageCount) pageIdx = 0;
   rowsEl.innerHTML = pages[pageIdx].map(i => rh(rows[i])).join("");
   if (st === "modern" && pageCount > 1) $("head2").insertAdjacentHTML("afterbegin", `<div style="text-align:right;font-size:.85em;font-weight:700;padding:.1em .4em">Page ${pageIdx + 1} of ${pageCount}</div>`);
