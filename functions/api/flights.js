@@ -1,0 +1,122 @@
+// 空港公式サイトのフライト情報を、案内板が読む ODPT 形式に直して返す（ログインした本人だけが使う・私的使用）
+//   /api/flights?airport=HND&dir=dep|arr
+// 公式サイトへの問い合わせは Cloudflare のキャッシュで 60 秒に 1 回まで。データは保存・再配布しない。
+const CACHE_SEC = 60;
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+
+function jstNow() {
+  const d = new Date(Date.now() + 9 * 3600e3);
+  const p = n => String(n).padStart(2, "0");
+  return {ymd: `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}`, hour: d.getUTCHours(),
+    iso: `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}+09:00`};
+}
+function addDays(ymd, n) {
+  const d = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8) + n));
+  return d.toISOString().slice(0, 10).replace(/-/g, "");
+}
+// 同じ問い合わせは 60 秒間 Cloudflare のキャッシュから返す（POST は自前のキャッシュキーで）
+async function cachedJson(ctx, key, ttl, load) {
+  const cache = caches.default, k = new Request(`https://cache.local/${encodeURIComponent(key)}`);
+  const hit = await cache.match(k);
+  if (hit) return hit.json();
+  const val = await load();
+  ctx.waitUntil(cache.put(k, new Response(JSON.stringify(val), {headers: {"Cache-Control": `max-age=${ttl}`}})));
+  return val;
+}
+
+/* ===================== 羽田（tokyo-haneda.com） ===================== */
+const HND = "https://tokyo-haneda.com";
+const HND_HDR = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": UA, "Referer": HND + "/flight/dms_search.html"};
+const CATEGORY = {departed: "Departed", arrived: "Arrived", canceled: "Cancelled", cancelled: "Cancelled", delayed: "Delayed"};
+const TEXT = {"搭乗手続き中": "CheckIn", "手続中": "CheckIn", "手続終了": "CheckInClose", "搭乗手続き終了": "CheckInClose",
+  "搭乗中": "NowBoarding", "搭乗終了": "BoardingComplete", "最終案内": "FinalCall", "出発済み": "Departed",
+  "到着済み": "Arrived", "到着": "Arrived", "出発": "Departed", "着陸": "Landed", "欠航": "Cancelled", "遅延": "Delayed",
+  "時刻変更": "NewTime", "着陸済み": "Landed", "手荷物引渡中": "BaggageAvailable", "航行中": "InAir",
+  "出発予定": "EstimatedDeparture", "到着予定": "EstimatedArrival", "天候調査中": "WeatherCheck", "機材繰り": "Adjusting", "時刻未定": "Indefinite"};
+
+async function hndCities(ctx) {
+  return cachedJson(ctx, "hnd-cities", 86400, async () => {
+    const m = {};
+    for (const kind of ["dms", "int"]) {
+      const j = await fetch(`${HND}/site_resource/flight/data/${kind}/city_list_search.json`, {headers: HND_HDR}).then(r => r.json());
+      for (const lang of Object.values(j)) for (const grp of lang.items || []) for (const c of grp.children || [])
+        if (c.text && c.airportCode) m[c.text] = c.airportCode;
+    }
+    return m;
+  });
+}
+async function hndSearch(ctx, flightType, direction, day) {
+  return cachedJson(ctx, `hnd-${flightType}-${direction}-${day}`, CACHE_SEC, async () => {
+    const res = await fetch(`${HND}/app/api/v2/flight/search`, {method: "POST", headers: HND_HDR,
+      body: JSON.stringify({flightType, arrivalType: direction, searchDt: day, airportCodes: [], airlineCodes: [], flightNumber: "", status: [0]})});
+    if (!res.ok) throw new Error(`tokyo-haneda.com HTTP ${res.status}`);
+    return (await res.json()).flightlists || [];
+  });
+}
+const hm = v => (typeof v === "string" && v.length === 5 && v[2] === ":") ? v : "";
+
+function hndToOdpt(f, arr, cities, now) {
+  const nums = (f.airlines || []).map(a => a.flightNumber).filter(Boolean);
+  const st = f.status || {};
+  let code = CATEGORY[st.category || ""] || TEXT[(st.text || "").trim()] || "";
+  const d = f.date || {}, on = hm(f.on_time), chg = hm(f.change_time);
+  const nextDay = (d.change_date || "").replace(/\//g, "") > (d.key || "");
+  const S = arr ? "Arrival" : "Departure", s = arr ? "arrival" : "departure";
+  const rec = {
+    "@type": `odpt:FlightInformation${S}`, "owl:sameAs": `HND-WEB.${S}.${d.key || ""}.${nums[0] || on}`, "dc:date": now.iso,
+    "odpt:operator": "odpt.Operator:HND-WEB", "odpt:airline": "odpt.Operator:" + (((f.airlines || [])[0] || {}).airline || ""),
+    "odpt:flightNumber": nums,
+    [`odpt:${s}AirportTerminal`]: "odpt.AirportTerminal:HND.Terminal" + (((f.terminal || {}).terminal) || "").replace(/^T/, ""),
+    [`odpt:scheduled${S}Time`]: on,
+  };
+  rec[arr ? "odpt:originAirport" : "odpt:destinationAirport"] = "odpt.Airport:" + (cities[f.area_name || ""] || f.area_name || "");
+  const via = cities[f.via_area_name || ""];
+  if (via) rec["odpt:viaAirport"] = ["odpt.Airport:" + via];
+  if (nextDay && !["Departed", "Arrived", "Cancelled"].includes(code)) {
+    code = "PostponedTomorrow";
+    if (chg) rec[`odpt:estimated${S}Time`] = chg;
+  } else if (chg && chg !== on) rec[`odpt:${["Departed", "Arrived"].includes(code) ? "actual" : "estimated"}${S}Time`] = chg;
+  else if (["Departed", "Arrived"].includes(code)) rec[`odpt:actual${S}Time`] = on;
+  if (code) rec["odpt:flightStatus"] = "odpt.FlightStatus:" + code;
+  if (code === "PostponedTomorrow" && chg) {
+    rec["odpt:flightInformationText"] = {ja: `翌日 ${chg} に変更`, en: `Rescheduled to ${chg} tomorrow`, ko: `다음날 ${chg}(으)로 변경`, zh: `改为次日 ${chg}`};
+  } else {
+    const info = [];
+    if (st.text && !code) info.push(st.text);
+    if (st.reason) info.push(st.reason);
+    if (info.length) rec["odpt:flightInformationText"] = {ja: info.join(" ")};
+  }
+  const gates = (f.options || []).filter(o => ["gate", "gateDep", "exitGate"].includes(o.type)).flatMap(o => (o.items || []).map(i => i.name)).filter(Boolean);
+  if (gates.length) rec[`odpt:${s}Gate`] = gates.join(",");
+  return rec;
+}
+async function haneda(ctx, dir) {
+  const arr = dir === "arr", now = jstNow(), days = [now.ymd];
+  if (now.hour >= 18) days.push(addDays(now.ymd, 1));   // 夕方からは翌日 0〜6 時の便（深夜便）も
+  const cities = await hndCities(ctx), out = [];
+  const jobs = [];
+  for (const ft of [1, 2]) for (const day of days) jobs.push(hndSearch(ctx, ft, arr ? 2 : 1, day).then(list => ({day, list})));
+  for (const {day, list} of await Promise.all(jobs))
+    for (const f of list) {
+      if (day !== now.ymd && (f.on_time || "99") >= "06:00") continue;
+      out.push(hndToOdpt(f, arr, cities, now));
+    }
+  return {source: "tokyo-haneda.com", list: out};
+}
+
+/* ===================== 入口 ===================== */
+const AIRPORTS = {HND: haneda};
+
+export async function onRequestGet(ctx) {
+  const u = new URL(ctx.request.url);
+  const ap = (u.searchParams.get("airport") || "HND").toUpperCase(), dir = u.searchParams.get("dir") === "arr" ? "arr" : "dep";
+  const fn = AIRPORTS[ap];
+  if (!fn) return json({error: `unknown airport ${ap}`}, 404);
+  try {
+    const r = await fn(ctx, dir);
+    return json({airport: ap, fetchedAt: jstNow().iso, ...r}, 200);
+  } catch (e) {
+    return json({error: String(e && e.message || e)}, 502);
+  }
+}
+const json = (o, s) => new Response(JSON.stringify(o), {status: s, headers: {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}});
