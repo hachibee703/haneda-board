@@ -598,6 +598,8 @@ function toRows(dir, termFilter) {
     let d = rel(eff, now);
     // rel は12時間以上前を「翌日」とみなすが、着いた／出た／欠航の便や実績時刻のある便は未来にならない（夜に朝の到着済み便が出ないように）
     if (d != null && d > 5 && (act != null || DONE.has(code) || code === "Cancelled")) d -= 1440;
+    // 翌日に変更された便（例: 23:30 → 翌 07:00）は、変更後の時刻が朝でも「これから」の便として残す
+    if (d != null && d < 0 && code === "PostponedTomorrow" && act == null) d += 1440;
     // 出発済み／到着済みの便を残す時間は、出発・到着で別々に設定（出発は 0 分＝出発済みになったらすぐ消す）
     const keep = A ? cfg.keepArr : cfg.keepDep;
     if (!A && keep === 0 && (code === "Departed" || code === "Takeoff" || code === "LeftGate")) continue;

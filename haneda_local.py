@@ -108,7 +108,9 @@ def to_odpt(f, arr, cities, today):
     if via:
         rec["odpt:viaAirport"] = ["odpt.Airport:" + via]
     if next_day and code not in ("Departed", "Arrived", "Cancelled"):
-        code = "PostponedTomorrow"            # 翌日に変更（時刻だけ見ると朝の便と区別できないので時刻は入れない）
+        code = "PostponedTomorrow"            # 翌日に変更。変更後の時刻も「変更」欄に出す（案内板側で翌日として扱う）
+        if chg:
+            rec[f"odpt:estimated{S}Time"] = chg
     elif chg and chg != on:
         key = "actual" if code in ("Departed", "Arrived") else "estimated"
         rec[f"odpt:{key}{S}Time"] = chg
