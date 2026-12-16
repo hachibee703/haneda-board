@@ -222,7 +222,11 @@
 <div id="settings">
 <form id="sf" autocomplete="off">
   <h2>設定</h2>
-  <fieldset><legend>データ取得（ODPT 公共交通オープンデータ）</legend>
+  <fieldset id="s_serverbox" hidden><legend>データ取得・ログイン</legend>
+    <div class="note">データ（空港公式サイト・ODPT）はサーバー側で取得しています。この端末での設定は要りません。</div>
+    <a href="/logout" style="color:#ffd200">この端末からログアウト</a>
+  </fieldset>
+  <fieldset id="s_odptbox"><legend>データ取得（ODPT 公共交通オープンデータ）</legend>
     <label>アクセストークン（api.odpt.org 用）
       <input type="password" id="s_key1" placeholder="ODPTで発行されたトークン"></label>
     <label>アクセストークン（api-challenge.odpt.org 用・任意）
@@ -444,13 +448,18 @@ let lastError = {arr: null, dep: null};
 // 日本国内の空港（OpenFlights の国名が Japan のもの）。国内線/国際線の判定に使う
 const JP_AIRPORTS = new Set(["AGJ","AKJ","AOJ","ASJ","AXJ","AXT","CTS","DNA","FKJ","FKS","FUJ","FUK","GAJ","HAC","HHE","HIJ","HIW","HKD","HNA","HND","HSG","HTR","IBR","IEJ","IKI","ISG","ITM","IWJ","IWK","IWO","IZO","KCZ","KIJ","KIX","KJP","KKJ","KKX","KMI","KMJ","KMQ","KOJ","KTD","KUH","KUM","MBE","MMB","MMD","MMJ","MMY","MSJ","MUS","MYE","MYJ","NGO","NGS","NJA","NKM","NRT","NTQ","OBO","OGN","OIM","OIR","OIT","OKA","OKD","OKE","OKI","OKJ","OKO","ONJ","QGU","RIS","RNJ","SDJ","SDS","SHB","SHI","SHM","SYO","TAK","TJH","TKN","TKS","TNE","TOY","TRA","TSJ","TTJ","UBJ","UEO","UKB","WKJ","YGJ"]);
 const AIRLINE_OPS = ["odpt.Operator:JAL", "odpt.Operator:ANA"];
+// Cloudflare に置いたとき（ログイン付き）は、トークンもデータ集めもサーバー側。端末ごとの設定は要らない
+const SERVER = location.hostname.endsWith(".pages.dev") || location.hostname.endsWith(".workers.dev");
+const hasKey = h => SERVER || !!cfg[h.keyField];
 async function getJson(h, type, ops) {
-  const url = `${h.base}${type}?odpt:operator=${ops.join(",")}&acl:consumerKey=${encodeURIComponent(cfg[h.keyField])}`;
+  const url = SERVER ? `/api/odpt/${h.keyField}/${type}?odpt:operator=${ops.join(",")}`
+    : `${h.base}${type}?odpt:operator=${ops.join(",")}&acl:consumerKey=${encodeURIComponent(cfg[h.keyField])}`;
   try {
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
     const res = await fetch(url, {signal: ctl.signal, cache: "no-store"});
     clearTimeout(to);
-    if (!res.ok) return {err: `HTTP ${res.status}${res.status === 401 || res.status === 403 ? "（トークン無効/権限なし）" : ""}`};
+    if (SERVER && res.status === 401) { location.href = "/login"; return {err: "ログインが切れました"}; }
+    if (!res.ok) return {err: `HTTP ${res.status}${res.status === 401 || res.status === 403 ? "（トークン無効/権限なし）" : SERVER && res.status === 404 ? "（トークン未設定）" : ""}`};
     const json = await res.json();
     return Array.isArray(json) ? {list: json} : {err: "想定外の応答"};
   } catch (e) {
@@ -461,8 +470,9 @@ const LOCAL_URL = "http://127.0.0.1:8765";
 async function getLocal(dir) {   // 中継プログラムが動いていない・失敗したときは null（ODPT に戻る）
   try {
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
-    const res = await fetch(`${LOCAL_URL}/flights?dir=${dir}`, {signal: ctl.signal, cache: "no-store"});
+    const res = await fetch(SERVER ? `/api/flights?airport=HND&dir=${dir}` : `${LOCAL_URL}/flights?dir=${dir}`, {signal: ctl.signal, cache: "no-store"});
     clearTimeout(to);
+    if (SERVER && res.status === 401) { location.href = "/login"; return null; }
     if (!res.ok) return null;
     const j = await res.json();
     return Array.isArray(j.list) && j.list.length ? j.list : null;
@@ -472,16 +482,16 @@ async function fetchDir(dir) {
   if (cfg.demo) { store[dir] = {list: demoData(dir), fetchedAt: Date.now(), host: "demo"}; lastError[dir] = null; return; }
   const A = dir === "arr", type = A ? "odpt:FlightInformationArrival" : "odpt:FlightInformationDeparture";
   // このPCで中継プログラムが動いていれば、羽田空港公式サイトのデータ（全航空会社・運航会社つき・深夜便も）を使う
-  if (cfg.local) {
+  if (cfg.local || SERVER) {
     const loc = await getLocal(dir);
     if (loc) {
-      store[dir] = {list: loc, fetchedAt: Date.now(), host: "tokyo-haneda.com（このPCのみ）", local: true,
+      store[dir] = {list: loc, fetchedAt: Date.now(), host: SERVER ? "tokyo-haneda.com" : "tokyo-haneda.com（このPCのみ）", local: true,
         dataDate: loc[0] && loc[0]["dc:date"], ops: ["odpt.Operator:HND-WEB"]};
       lastError[dir] = null; partialNote[dir] = ""; return;
     }
   }
   // 国内線（HND-JAT）と国際線（HND-TIAT、チャレンジ限定）は配信元が分かれることがあるので、トークンのある全ホストから取って合わせる
-  const hs = HOSTS.filter(h => cfg[h.keyField]);
+  const hs = HOSTS.filter(hasKey);
   if (!hs.length) { lastError[dir] = "トークン未設定（S キーで設定）"; return; }
   fetchLateSchedule();   // 1日1回。待たずに進める（取れたら次の描画から深夜便が出る）
   const jobs = [];
@@ -535,7 +545,7 @@ function jstDate(offsetDays) {   // 東京の日付 {iso: "YYYY-MM-DD", wd: 曜�
 }
 async function fetchLateSchedule() {
   const h = HOSTS.find(x => x.keyField === "key2");
-  if (cfg.demo || !cfg.key2 || lateSched.busy || lateSched.day === jstDate(0).iso) return;
+  if (cfg.demo || !hasKey(h) || lateSched.busy || lateSched.day === jstDate(0).iso) return;
   lateSched.busy = true;
   try {
     const r = await getJson(h, "odpt:FlightSchedule", ["odpt.Operator:HND-TIAT"]);
@@ -1094,8 +1104,9 @@ function demoData(dir) {
 }
 
 /* ---------- 起動 ---------- */
+if (SERVER) { $("s_serverbox").hidden = false; $("s_odptbox").hidden = true; }
 applyScale();
-if (!cfg.key1 && !cfg.key2 && !cfg.demo && !cfg.local) {
+if (!SERVER && !cfg.key1 && !cfg.key2 && !cfg.demo && !cfg.local) {
   $("rows").innerHTML = '<div id="msg"><div>はじめに設定が必要です<br><small>S キー（または画面をタップして右下の ⚙）で ODPT のアクセストークンを入力してください。<br>見た目だけ試す場合は「デモ表示」にチェック。</small></div></div>';
   setTimeout(openSettings, 300);
 } else {
