@@ -104,8 +104,18 @@ async function haneda(ctx, dir) {
   return {source: "tokyo-haneda.com", list: out};
 }
 
+/* ===================== 他の空港（lib/airports.js） ===================== */
+import {FETCHERS} from "../../lib/airports.js";
+const SOURCES = {CTS: "hokkaido-airports.com", FUK: "fukuoka-airport.jp", OKA: "naha-airport.co.jp", NRT: "narita-airport.jp",
+  NGO: "centrair.jp", MYJ: "matsuyama-airport.co.jp", KIX: "kansai-airport.or.jp", ITM: "osaka-airport.co.jp"};
+function other(ap) {
+  return async (ctx, dir) => ({source: SOURCES[ap],
+    list: await cachedJson(ctx, `${ap}-${dir}`, CACHE_SEC, () => FETCHERS[ap]((u, i) => fetch(u, i), dir))});
+}
+
 /* ===================== 入口 ===================== */
 const AIRPORTS = {HND: haneda};
+for (const ap of Object.keys(SOURCES)) AIRPORTS[ap] = other(ap);
 
 export async function onRequestGet(ctx) {
   const u = new URL(ctx.request.url);
