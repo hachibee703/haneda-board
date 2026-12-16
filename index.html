@@ -848,7 +848,8 @@ function renderDom(st, term, dir) {
     $("sKindEn").textContent = (kind[1] ? kind[1] + " " : "") + (A ? "Arrivals" : "Departures");
   }
   head();
-  const base = toRows(dir, term);
+  // 国内線の案内板なので国内線だけ（第2ターミナルには国際線の出発・到着もあり、データ上は Terminal2 になる）
+  const all = toRows(dir, term), base = all && term !== "ALL" && term !== "T3" ? all.filter(r => !r.place || JP_AIRPORTS.has(r.place)) : all;
   if (base == null || !base.length) {
     rowsEl.innerHTML = `<div id="msg"><div>${base == null ? (lastError[dir] ? "データを取得できませんでした<br><small>" + esc(lastError[dir]) + "</small>" : "読み込み中…") : "表示できる便がありません"}</div></div>`;
     footer(dir, 0); return;
