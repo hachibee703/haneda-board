@@ -167,6 +167,58 @@
   footer .err{color:#ff7b7b;font-weight:700}
   footer .demo{color:#000;background:var(--yel);padding:0 .5em;border-radius:.2em;font-weight:700}
   #msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:1.5em;color:var(--label);padding:2em;line-height:1.6}
+  /* ===== 羽田以外の空港（.st-jp、色は空港ごと .th-xxx） ===== */
+  .st-jp{--jbg:#08122b;--jr1:#0d1f45;--jr2:#122957;--jhd:#0a2a66;--jhdt:#cfd9f2;--jlab:#0a1838;--jlabt:#aab7da;--jtxt:#fff;--jchg:#ffd200;--jwarn:#ffd200;--jcx:#ff4b4b;--jgate:#fff;--jgatet:#0a1838;--jacc:#c8dc3c;
+    background:var(--jbg);color:var(--jtxt)}
+  .st-jp #main{padding:.45em .5em 0}
+  .st-jp #rows{margin-top:0}
+  .jh{display:flex;align-items:center;gap:.7em;background:var(--jhd);color:var(--jhdt);padding:.35em .7em;border-bottom:.16em solid var(--jacc)}
+  .jh .ji{width:2.6em;height:2.2em;background:var(--jacc);border-radius:.15em;display:flex;align-items:center;justify-content:center;flex:none}
+  .jh .ji svg{width:82%;height:82%}
+  .jh .jt{font-size:2.2em;font-weight:700;color:#fff;white-space:nowrap;line-height:1;letter-spacing:.15em}
+  .jh .jt span{font-size:.55em;margin-left:.6em;letter-spacing:.02em}
+  .jh .jp{margin-left:auto;text-align:right;font-weight:700;font-size:1em;line-height:1.25;white-space:nowrap}
+  .jh .jp small{display:block;font-size:.85em;font-weight:500}
+  .jh .jc{font-size:2.5em;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;line-height:1;margin-left:.5em}
+  .jh .jc.box{background:var(--jclock,#e3def5);color:var(--jclockt,#0d1426);padding:.05em .25em;border-radius:.08em}
+  .jl,.jrow{display:grid;grid-template-columns:var(--jgrid);column-gap:.5em;align-items:center;padding:0 .5em}
+  .jl{background:var(--jlab);color:var(--jlabt);font-size:1.32em;font-weight:700;line-height:1.15;padding-top:.15em;padding-bottom:.12em}
+  .jl>div{font-size:.56em}
+  .jl span{display:block;font-weight:500}
+  .jrow{background:var(--jr1);min-height:2.45em;font-size:1.32em;font-weight:700;border-bottom:.06em solid rgba(255,255,255,.08)}
+  .jrow:nth-child(even){background:var(--jr2)}
+  .jrow .t{font-size:1em;text-align:left;padding:0;font-variant-numeric:tabular-nums}
+  .jrow .t.c{color:var(--jchg)}
+  .jrow .pl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .jrow .pl .sec,.jrow .rm .sec{font-size:.72em;margin-left:.5em;font-weight:500}
+  .jrow .pl .wx{margin:0 0 0 .4em;width:.85em;height:.85em}
+  .jrow .fl{display:flex;align-items:center;gap:.35em;white-space:nowrap;overflow:hidden}
+  .jrow .fl .logo{width:2.9em;height:1.1em}
+  .jrow .fl .logo b{font-size:.6em}
+  .jrow .jn{font-variant-numeric:tabular-nums}
+  .jrow .sh{font-size:.62em;font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+  .jrow .g{display:flex;justify-content:center}
+  .jrow .g b{background:var(--jgate);color:var(--jgatet);min-width:1.9em;text-align:center;border-radius:.08em;padding:0 .15em;line-height:1.25}
+  .jrow .rm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92em}
+  .jrow .rm.on{color:var(--jwarn)}
+  .jrow .rm.cx{color:var(--jcx)}
+  /* 中部（セントレア）: 黒い看板・薄紫の見出し行・青い行・3文字の会社コード・共同運航は別の列・ゲートは黒地に白・日英を同時に */
+  .th-ngo{--jbg:#0b0f2a;--jhd:#000;--jhdt:#fff;--jacc:#000;--jlab:#e6e6f2;--jlabt:#5a5f7c;--jr1:#1e3a9c;--jr2:#2c50b8;--jgate:#000;--jgatet:#fff;--jchg:#ffe14d;--jwarn:#ffe14d}
+  .th-ngo .jh .ji{background:#fff}
+  .th-ngo .jh .jt{letter-spacing:.05em}
+  /* 伊丹: 濃紺の地・行は1行おきに少し明るく・時計は薄紫の枠・便名は数字だけ・欠航は赤い帯 */
+  .th-itm{--jbg:#0d1426;--jhd:#0d1426;--jhdt:#c4cae0;--jacc:#3c4a7a;--jlab:#0d1426;--jlabt:#9aa3c4;--jr1:#0d1426;--jr2:#1a2340;--jclock:#e3def5;--jclockt:#0d1426}
+  .th-itm .jrow.cancel .rm{background:#e0182d;color:#fff;padding:0 .4em;border-radius:.06em}
+  /* 成田: NAA の紺を見出しに、欠航は朱色（公式サイトの色） */
+  .th-nrt{--jbg:#04112a;--jhd:#033b7d;--jhdt:#dbe6f7;--jacc:#4fa3e0;--jlab:#062a5c;--jlabt:#b9cbe8;--jr1:#081c40;--jr2:#0d2752;--jcx:#ff6a2a}
+  /* 関西: 黒地に灰色の行（推定） */
+  .th-kix{--jbg:#050505;--jhd:#0b2f6b;--jhdt:#e6ecf7;--jacc:#2f7fd8;--jlab:#161616;--jlabt:#bdbdbd;--jr1:#141414;--jr2:#1f1f1f;--jgate:#e9e9e9;--jgatet:#111}
+  /* 新千歳・福岡・那覇・松山: 濃紺の地に白文字（推定）。見出しの差し色だけ変える */
+  .th-cts{--jhd:#003a8c;--jacc:#6cc4ff}
+  .th-fuk{--jhd:#0b3c78;--jacc:#00a0e9}
+  .th-oka{--jhd:#0a3a5c;--jacc:#3cd0a0}
+  .th-myj{--jhd:#123a6b;--jacc:#f39800}
+
   /* 設定 */
   #gear{position:fixed;right:.6em;bottom:2.2em;z-index:5;background:rgba(0,0,0,.45);color:#fff;border:1px solid #fff5;border-radius:.4em;
     padding:.4em .8em;font-size:14px;cursor:pointer;opacity:0;transition:opacity .3s}
@@ -234,6 +286,10 @@
     <div class="note">トークンはこのブラウザ内にだけ保存され、ODPTのAPI以外へは送信しません。</div>
     <label><input type="checkbox" id="s_demo"> デモ表示（ダミーデータで見た目を確認）</label>
     <label><input type="checkbox" id="s_local"> このPCの中継プログラム（haneda_local.py）から羽田空港公式サイトのデータを使う（全航空会社。起動していないときは ODPT に戻ります）</label>
+  </fieldset>
+  <fieldset><legend>空港</legend>
+    <label><select id="s_airport"></select></label>
+    <div class="note">羽田以外は、ログイン付きの版（Cloudflare）で各空港の公式サイトのデータを表示します。空港を変えると、下の「表示する画面」もその空港のものに変わります（空港ごとに覚えます）。</div>
   </fieldset>
   <fieldset><legend>表示する画面</legend>
     <div class="views" id="s_views"></div>
@@ -308,12 +364,55 @@ const HOSTS = [
   {name: "api.odpt.org",           base: "https://api.odpt.org/api/v4/",           keyField: "key1"},
   {name: "api-challenge.odpt.org", base: "https://api-challenge.odpt.org/api/v4/", keyField: "key2"},
 ];
-const VIEWS = [];
-for (const t of ["ALL", "T1", "T2", "T2I", "T3"]) for (const d of ["arr", "dep"]) VIEWS.push(`${t}-${d}`);
+/* ---------- 空港 ----------
+   terms: 画面の区分。t = データのターミナル番号（null は全部）、intl = 国際線だけ(true)／国内線だけ(false)／両方(null)
+   theme: 羽田以外の案内板の見た目（列の並び・色）。調べて分かった範囲で各空港の実物に寄せている */
+const AP = {
+  HND: {ja: "羽田空港", en: "Haneda Airport", short: "羽田", terms: {
+    ALL: {ja: "全ターミナル", en: "All Terminals"}, T1: {ja: "第1ターミナル", en: "Terminal 1", t: "1"},
+    T2: {ja: "第2ターミナル 国内線", en: "Terminal 2 Domestic", t: "2", intl: false}, T2I: {ja: "第2ターミナル 国際線", en: "Terminal 2 International", t: "2", intl: true},
+    T3: {ja: "第3ターミナル", en: "Terminal 3", t: "3", intl: true}}},
+  NRT: {ja: "成田国際空港", en: "Narita International Airport", short: "成田", src: "narita-airport.jp", terms: {
+    ALL: {ja: "全ターミナル", en: "All Terminals"},
+    T1I: {ja: "第1ターミナル 国際線", en: "Terminal 1 International", t: "1", intl: true}, T1D: {ja: "第1ターミナル 国内線", en: "Terminal 1 Domestic", t: "1", intl: false},
+    T2I: {ja: "第2ターミナル 国際線", en: "Terminal 2 International", t: "2", intl: true}, T2D: {ja: "第2ターミナル 国内線", en: "Terminal 2 Domestic", t: "2", intl: false},
+    T3I: {ja: "第3ターミナル 国際線", en: "Terminal 3 International", t: "3", intl: true}, T3D: {ja: "第3ターミナル 国内線", en: "Terminal 3 Domestic", t: "3", intl: false}},
+    theme: "nrt"},
+  KIX: {ja: "関西国際空港", en: "Kansai International Airport", short: "関西", src: "kansai-airport.or.jp", terms: {
+    ALL: {ja: "全ターミナル", en: "All Terminals"},
+    T1I: {ja: "第1ターミナル 国際線", en: "Terminal 1 International", t: "1", intl: true}, T1D: {ja: "第1ターミナル 国内線", en: "Terminal 1 Domestic", t: "1", intl: false},
+    T2I: {ja: "第2ターミナル 国際線", en: "Terminal 2 International", t: "2", intl: true}, T2D: {ja: "第2ターミナル 国内線", en: "Terminal 2 Domestic", t: "2", intl: false}},
+    theme: "kix"},
+  ITM: {ja: "大阪国際空港（伊丹）", en: "Osaka International Airport (Itami)", short: "伊丹", src: "osaka-airport.co.jp", terms: {
+    ALL: {ja: "全ターミナル", en: "All Terminals"}, N: {ja: "北ターミナル", en: "North Terminal", t: "1"}, S: {ja: "南ターミナル", en: "South Terminal", t: "2"}},
+    theme: "itm"},
+  NGO: {ja: "中部国際空港 セントレア", en: "Chubu Centrair International Airport", short: "中部", src: "centrair.jp", terms: {
+    ALL: {ja: "全ターミナル", en: "All Terminals"},
+    T1D: {ja: "第1ターミナル 国内線", en: "Terminal 1 Domestic", t: "1", intl: false}, T1I: {ja: "第1ターミナル 国際線", en: "Terminal 1 International", t: "1", intl: true},
+    T2I: {ja: "第2ターミナル 国際線", en: "Terminal 2 International", t: "2", intl: true}},
+    theme: "ngo"},
+  CTS: {ja: "新千歳空港", en: "New Chitose Airport", short: "新千歳", src: "hokkaido-airports.com", terms: {
+    D: {ja: "国内線ターミナル", en: "Domestic Terminal", intl: false}, I: {ja: "国際線ターミナル", en: "International Terminal", intl: true}},
+    theme: "cts"},
+  FUK: {ja: "福岡空港", en: "Fukuoka Airport", short: "福岡", src: "fukuoka-airport.jp", terms: {
+    D: {ja: "国内線旅客ターミナル", en: "Domestic Terminal", intl: false}, I: {ja: "国際線旅客ターミナル", en: "International Terminal", intl: true}},
+    theme: "fuk"},
+  OKA: {ja: "那覇空港", en: "Naha Airport", short: "那覇", src: "naha-airport.co.jp", terms: {
+    D: {ja: "国内線", en: "Domestic", intl: false}, I: {ja: "国際線", en: "International", intl: true}},
+    theme: "oka"},
+  MYJ: {ja: "松山空港", en: "Matsuyama Airport", short: "松山", src: "matsuyama-airport.co.jp", terms: {
+    D: {ja: "国内線", en: "Domestic", intl: false}, I: {ja: "国際線", en: "International", intl: true}},
+    theme: "myj"},
+};
+const viewsFor = ap => Object.keys((AP[ap] || AP.HND).terms).flatMap(t => [`${t}-arr`, `${t}-dep`]);
+const defaultViews = ap => ap === "HND" ? ["ALL-arr"] : viewsFor(ap).filter(v => !v.startsWith("ALL-")).slice(0, 2);
+const apNow = () => AP[cfg.airport] ? cfg.airport : "HND";
+const termDef = t => (AP[apNow()].terms[t]) || {ja: t, en: t};
+let VIEWS = viewsFor("HND");
 const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
 const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, local: false};
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, local: false, airport: "HND", viewsBy: {}};
 // 羽田空港公式サイトの案内板用ロゴ（画像はリポジトリに置かず、閲覧時に各自のブラウザが公式サイトから直接読み込む）
 const HND_TILE = "https://tokyo-haneda.com/site_resource/flight/img/logo/";
 const HND_TILES = {"6J":"SNJ","NH":"ANA","BC":"SKY","JL":"JAL","7G":"SFJ","HD":"ADO","EK":"UAE","AC":"ACA","TG":"THA","UA":"UAL","PG":"BKP","UL":"ALK","AA":"AAL","AS":"ASA","KC":"KZR","6E":"IGO","QF":"QFA","QR":"QTR","LA":"LAN","SQ":"SIA","LH":"DLH","TK":"THY","OZ":"AAR","KE":"KAL","BA":"BAW","MM":"APJ","AF":"AFR","UO":"HKE","CX":"CPA","GS":"GCR","TR":"TGW","PR":"PAL","VJ":"VJC","IT":"TTW","CI":"CAL","AY":"FIN","AI":"AIC","VA":"VOZ","MU":"CES","FM":"CSH","CA":"CCA","CZ":"CSN","NZ":"ANZ","SC":"CDG","BR":"EVA","SK":"SAS","FJ":"FJI","LY":"ELY","MH":"MAS","GA":"GIA","ET":"ETH","AZ":"ITY","DL":"DAL","VN":"HVN","HO":"DKH","KL":"KLM","D7":"XAX"};
@@ -328,7 +427,11 @@ function loadCfg() {
     Object.assign(c, saved);
   } catch (e) {}
   const q = new URLSearchParams(location.search);
-  if (q.get("views") || q.get("view")) c.views = (q.get("views") || q.get("view")).split(",").map(normView).filter(Boolean);
+  if (q.has("airport") && AP[q.get("airport").toUpperCase()]) {
+    const ap = q.get("airport").toUpperCase();
+    if (ap !== c.airport) { c.viewsBy = {...(c.viewsBy || {}), [c.airport || "HND"]: c.views}; c.airport = ap; c.views = (c.viewsBy || {})[ap] || defaultViews(ap); }
+  }
+  if (q.get("views") || q.get("view")) c.views = (q.get("views") || q.get("view")).split(",").map(v => normView(v, c.airport)).filter(Boolean);
   if (q.has("keep") && !isNaN(+q.get("keep"))) c.keepArr = c.keepDep = +q.get("keep");
   for (const k of ["rotate", "refresh", "keepArr", "keepDep", "page", "scale", "langsec"]) if (q.has(k) && !isNaN(+q.get(k))) c[k] = +q.get(k);
   if (q.has("lang")) c.lang = q.get("lang");
@@ -343,8 +446,12 @@ function loadCfg() {
   return sanitize(c);
 }
 function sanitize(c) {
-  c.views = (c.views || []).map(normView).filter(Boolean);
-  if (!c.views.length) c.views = ["ALL-arr"];
+  if (!AP[c.airport]) c.airport = "HND";
+  if (!c.viewsBy || typeof c.viewsBy !== "object") c.viewsBy = {};
+  c.views = (c.views || []).map(v => normView(v, c.airport)).filter(Boolean);
+  if (!c.views.length) c.views = defaultViews(c.airport);
+  c.viewsBy[c.airport] = c.views;
+  VIEWS = viewsFor(c.airport);
   c.refresh = Math.max(30, +c.refresh || 60);
   c.rotate = Math.max(0, +c.rotate || 0);
   c.keepArr = Math.min(180, Math.max(0, +c.keepArr || 0));
@@ -357,8 +464,12 @@ function sanitize(c) {
   if (!["auto", "intl", "classic", "modern"].includes(c.style)) c.style = "auto";
   return c;
 }
-function normView(v) {
+function normView(v, ap = "HND") {
   v = String(v || "").trim().toUpperCase().replace("_", "-");
+  if (ap !== "HND") {   // 羽田以外は、その空港の区分名（例 T1I-dep、D-arr）だけ
+    const [t, d] = v.split("-");
+    return AP[ap] && AP[ap].terms[t] && /^(ARR|DEP)$/.test(d) ? `${t}-${d.toLowerCase()}` : null;
+  }
   const m = v.match(/^(ALL|T?([123])(I)?)-(ARR|DEP)$/);
   if (!m || (m[3] && m[2] !== "2")) return null;   // 国内線／国際線に分けるのは第2ターミナルだけ（T2I）
   return `${m[1] === "ALL" ? "ALL" : "T" + m[2] + (m[3] ? "I" : "")}-${m[4].toLowerCase()}`;
@@ -366,7 +477,8 @@ function normView(v) {
 function saveCfg(c) {
   try {
     localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views, rotate: c.rotate,
-      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, local: c.local}));
+      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, local: c.local,
+      airport: c.airport, viewsBy: {...(c.viewsBy || {}), [c.airport]: c.views}}));
   } catch (e) {}
 }
 let cfg = loadCfg();
@@ -438,7 +550,11 @@ const lab = (k, l) => `${T[k].ja}${l ? `<span class="${LCLS(l)}">${esc(T[k][l])}
 const store = {arr: null, dep: null};
 const ENDED_MSG = "本日の運航は終了いたしました<br><small>Today's flights have ended.</small>";   // データは取れたが、この画面に出す便が無いとき
 // 第1・第2ターミナルは深夜（0〜5時）閉館なので、終了表示のあとは画面を消す。第3ターミナルは24時間運用で消さない
-function lightsOut(term) { const h = Math.floor(nowJst().min / 60); return (term === "T1" || term === "T2") && h < 5; }
+function lightsOut(term) {
+  const h = Math.floor(nowJst().min / 60);
+  if (apNow() !== "HND") return termDef(term).intl === false && h < 5;   // 国内線だけの画面は深夜に消灯
+  return (term === "T1" || term === "T2") && h < 5;
+}
 function showEnded(rowsEl, term) {
   if (lightsOut(term)) { $("board").classList.add("off"); rowsEl.innerHTML = ""; }
   else rowsEl.innerHTML = `<div id="msg"><div>${ENDED_MSG}</div></div>`;
@@ -481,6 +597,21 @@ async function getLocal(dir) {   // 中継プログラムが動いていない�
 async function fetchDir(dir) {
   if (cfg.demo) { store[dir] = {list: demoData(dir), fetchedAt: Date.now(), host: "demo"}; lastError[dir] = null; return; }
   const A = dir === "arr", type = A ? "odpt:FlightInformationArrival" : "odpt:FlightInformationDeparture";
+  // 羽田以外: サーバー（Cloudflare）が空港の公式サイトから取ったデータだけを使う
+  if (apNow() !== "HND") {
+    if (!SERVER) { lastError[dir] = `${AP[apNow()].ja}は、ログイン付きの版（Cloudflare）でだけ表示できます`; return; }
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 25000);
+      const res = await fetch(`/api/flights?airport=${apNow()}&dir=${dir}`, {signal: ctl.signal, cache: "no-store"});
+      clearTimeout(to);
+      if (res.status === 401) { location.href = "/login"; return; }
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(j.list)) { lastError[dir] = `${AP[apNow()].src}: ${j.error || "HTTP " + res.status}`; return; }
+      store[dir] = {list: j.list, fetchedAt: Date.now(), host: AP[apNow()].src, local: true, dataDate: j.fetchedAt, ops: []};
+      lastError[dir] = null; partialNote[dir] = "";
+    } catch (e) { lastError[dir] = e.name === "AbortError" ? "タイムアウト" : "通信エラー"; }
+    return;
+  }
   // このPCで中継プログラムが動いていれば、羽田空港公式サイトのデータ（全航空会社・運航会社つき・深夜便も）を使う
   if (cfg.local || SERVER) {
     const loc = await getLocal(dir);
@@ -580,16 +711,20 @@ function lateNightRows(dir, termFilter, now, have) {
 }
 
 // 画面のターミナル指定: ALL / T1 / T2（第2の国内線）/ T2I（第2の国際線）/ T3
-function termMatch(filter, term, place) {
+function termMatch(filter, term, place, rec) {
   if (filter === "ALL") return true;
+  if (apNow() !== "HND") {
+    const d = termDef(filter), intl = rec && rec["x:intl"] != null ? !!rec["x:intl"] : !!(place && !JP_AIRPORTS.has(place));
+    return (d.t == null || d.t === term) && (d.intl == null || d.intl === intl);
+  }
   const dom = !place || JP_AIRPORTS.has(place);
   if (filter === "T2") return term === "2" && dom;
   if (filter === "T2I") return term === "2" && !dom;
   return term === filter.slice(1);
 }
-const TERM_JA = t => t === "ALL" ? "全ターミナル" : t === "T2I" ? "第2ターミナル 国際線" : `第${t.slice(1)}ターミナル`;
-const TERM_EN = t => t === "ALL" ? "All Terminals" : t === "T2I" ? "Terminal 2 International" : `Terminal ${t.slice(1)}`;
-const isIntlView = t => t === "T3" || t === "T2I";
+const TERM_JA = t => apNow() !== "HND" ? termDef(t).ja : t === "ALL" ? "全ターミナル" : t === "T2I" ? "第2ターミナル 国際線" : `第${t.slice(1)}ターミナル`;
+const TERM_EN = t => apNow() !== "HND" ? termDef(t).en : t === "ALL" ? "All Terminals" : t === "T2I" ? "Terminal 2 International" : `Terminal ${t.slice(1)}`;
+const isIntlView = t => apNow() !== "HND" ? termDef(t).intl === true : t === "T3" || t === "T2I";
 
 function toRows(dir, termFilter) {
   const src = store[dir]; if (!src) return null;
@@ -599,7 +734,10 @@ function toRows(dir, termFilter) {
     const id = r["owl:sameAs"] || r["@id"] || JSON.stringify(r["odpt:flightNumber"]) + r[A ? "odpt:scheduledArrivalTime" : "odpt:scheduledDepartureTime"];
     if (seen.has(id)) continue; seen.add(id);
     const term = terminalOf(r, dir);
-    if (!termMatch(termFilter, term, tail(r[A ? "odpt:originAirport" : "odpt:destinationAirport"]))) continue;
+    if (!termMatch(termFilter, term, tail(r[A ? "odpt:originAirport" : "odpt:destinationAirport"]), r)) continue;
+    // 都市名だけのデータ（空港コードが分からない便）は、データに付いてきた名前をそのまま地名表に足す
+    const pn = r["x:placeName"], pc = tail(r[A ? "odpt:originAirport" : "odpt:destinationAirport"]);
+    if (pn && pc && !AIRPORTS[pc]) AIRPORTS[pc] = [pn.ja || pc, pn.en || pn.ja || pc, pn.ko || pn.en || pn.ja || pc, pn.zh || pn.ja || pc];
     const sched = toMin(r[A ? "odpt:scheduledArrivalTime" : "odpt:scheduledDepartureTime"]);
     const est = toMin(r[A ? "odpt:estimatedArrivalTime" : "odpt:estimatedDepartureTime"]);
     const act = toMin(r[A ? "odpt:actualArrivalTime" : "odpt:actualDepartureTime"]);
@@ -627,7 +765,7 @@ function toRows(dir, termFilter) {
     });
   }
   // 同じ便名は毎日飛ぶので、今日の実データ（けさの同じ便）とは突き合わせない
-  rows.push(...lateNightRows(dir, termFilter, now, new Set()));
+  if (apNow() === "HND") rows.push(...lateNightRows(dir, termFilter, now, new Set()));
   rows.sort((a, b) => a.sort - b.sort);
   return rows;
 }
@@ -788,6 +926,7 @@ function rowHtml(r, l, A) {
 }
 
 function styleFor(term, dir) {
+  if (apNow() !== "HND") return "jp";   // 羽田以外は空港ごとの見た目（theme）
   if (cfg.style !== "auto") return cfg.style;
   if (term === "T1" || term === "T2") return dir === "arr" ? "classic" : "modern";
   return "intl";
@@ -832,7 +971,8 @@ function paginate(rowsEl, withMargin) {
 function renderBoard() {
   const [term0, dir0] = currentView().split("-");
   const st = styleFor(term0, dir0);
-  $("board").className = "st-" + st;
+  $("board").className = "st-" + st + (st === "jp" ? " th-" + AP[apNow()].theme : "");
+  if (st === "jp") return renderJp(term0, dir0);
   if (st !== "intl") return renderDom(st, term0, dir0);
   $("head2").innerHTML = "";
 
@@ -942,6 +1082,77 @@ function renderDom(st, term, dir) {
   footer(dir, base.length);
 }
 
+/* ===== 羽田以外の空港（空港ごとの見た目 th-xxx） =====
+   cols: 列の並び。cs: 共同運航便の出し方（column=専用の列 / list=便名の下に小さく / none=出さない）
+   code3: 便名を3文字の会社コードで出す（中部）  pair: 日本語と英語を同時に出す（中部）  digits: 便名は数字だけ（伊丹） */
+const JP_THEMES = {
+  ngo: {cols: ["time", "chg", "place", "flight", "cs", "gate", "rmk"], cs: "column", code3: true, pair: true, sign: true},
+  itm: {cols: ["time", "place", "flight", "rmk"], cs: "none", digits: true, chgInRmk: true, clockBox: true},
+  nrt: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
+  kix: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
+  cts: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
+  fuk: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
+  oka: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
+  myj: {cols: ["time", "chg", "place", "flight", "rmk"], cs: "list"},
+};
+const JP_W = {time: "3.4em", chg: "3.4em", place: "minmax(0,1.5fr)", flight: "minmax(0,1fr)", cs: "minmax(0,.7fr)", gate: "3.2em", rmk: "minmax(0,1fr)"};
+const IATA3 = {JL: "JAL", NH: "ANA", BC: "SKY", FW: "IBX", "7G": "SFJ", JH: "FDA", "6J": "SNA", OC: "ORC", MM: "APJ", GK: "JJP", IJ: "SJO", HD: "ADO", NU: "JTA", MZ: "AMX", RC: "RAC"};
+function jpLabels(A, gateExit) {
+  return {time: ["定刻", "Time"], chg: ["変更", A ? "Estimated" : "Revised"], place: A ? ["出発地", "From"] : ["行先", "Destination"],
+    flight: ["便名", "Flight"], cs: ["共同運航", "Code Share"], gate: A ? ["出口", "Exit"] : ["搭乗口", "Gate"], rmk: ["備考", "Remarks"]};
+}
+function jpFlight(num, airline, th) {
+  const [pre, no] = splitNum(num);
+  const txt = th.digits ? no : th.code3 ? `${IATA3[pre] || pre}${no}` : `${pre}${no}`;
+  return `${logoHtml(num, airline)}<span class="jn">${esc(txt)}</span>`;
+}
+function jpRow(r, th, A, l) {
+  const n = AIRPORTS[r.place] || [r.place || "—", r.place || ""];
+  const sec = th.pair ? n[1] : (l ? n[LANGS.indexOf(l)] : "");
+  const cancel = r.code === "Cancelled";
+  let rm = statusJa(r), rmSec = "";
+  if (r.code && !QUIET.has(r.code) && STATUSES[r.code]) rmSec = th.pair ? STATUSES[r.code][1] : (l ? STATUSES[r.code][LANGS.indexOf(l)] : "");
+  else if (r.info && l) rmSec = pick(r.info, th.pair ? "en" : l);
+  if (th.chgInRmk && r.changed != null && !rm) { rm = `${fmt(r.changed)} に変更`; rmSec = th.pair || l === "en" ? `Now ${fmt(r.changed)}` : ""; }
+  const warn = ["NewTime", "Delayed", "Cancelled", "PostponedTomorrow", "WeatherCheck", "Return", "DestinationChanged", "Adjusting"].includes(r.code);
+  const shares = r.nums.slice(1);
+  const cell = {
+    time: `<div class="t">${fmt(r.sched)}</div>`,
+    chg: `<div class="t c">${fmt(r.changed)}</div>`,
+    place: `<div class="pl">${esc(n[0])}${sec && sec !== n[0] ? `<span class="sec ${LCLS(th.pair ? "en" : l)}">${esc(sec)}</span>` : ""}${wxIcon(r.place)}</div>`,
+    flight: `<div class="fl">${jpFlight(r.nums[0] || "", r.airline, th)}${th.cs === "list" && shares.length ? `<span class="sh">${shares.slice(0, 3).map(s => esc(s)).join(" ")}</span>` : ""}</div>`,
+    cs: `<div class="fl cs">${shares[0] ? jpFlight(shares[0], "", th) : ""}</div>`,
+    gate: `<div class="g">${r.gate ? `<b>${esc(String(r.gate).split(",")[0])}</b>` : ""}</div>`,
+    rmk: `<div class="rm${warn ? " on" : ""}${cancel ? " cx" : ""}"><span>${esc(rm)}</span>${rmSec && rmSec !== rm ? `<span class="sec ${LCLS(th.pair ? "en" : l)}">${esc(rmSec)}</span>` : ""}</div>`,
+  };
+  return `<div class="jrow${cancel ? " cancel" : ""}">${th.cols.map(c => cell[c]).join("")}</div>`;
+}
+function renderJp(term, dir) {
+  const ap = AP[apNow()], th = JP_THEMES[ap.theme] || JP_THEMES.nrt, A = dir === "arr", l = secLang(term);
+  const grid = th.cols.map(c => JP_W[c]).join(" "), lb = jpLabels(A);
+  const intl = isIntlView(term), kind = intl ? ["国際線", "International"] : termDef(term).intl === false ? ["国内線", "Domestic"] : ["", ""];
+  $("board").style.setProperty("--jgrid", grid);
+  const lab = c => `<div>${esc(lb[c][0])}<span>${esc(lb[c][1])}</span></div>`;
+  $("head2").innerHTML = `<div class="jh${th.sign ? " sign" : ""}">
+      <div class="ji">${A ? ICON_ARR : ICON_DEP}</div>
+      <div class="jt">${th.sign ? `${esc(kind[0])} ` : ""}${A ? "到着" : "出発"}<span>${th.sign && kind[1] ? esc(kind[1]) + " " : ""}${A ? "Arrivals" : "Departures"}</span></div>
+      <div class="jp">${esc(ap.ja)}<small>${esc(TERM_JA(term))}</small></div>
+      <div class="jc${th.clockBox ? " box" : ""}" data-clk>${nowJst().text}</div></div>
+    <div class="jl">${th.cols.map(lab).join("")}</div>`;
+  const rowsEl = $("rows"), rows = toRows(dir, term);
+  if (rows == null) {
+    rowsEl.innerHTML = `<div id="msg"><div>${lastError[dir] ? "データを取得できませんでした<br><small>" + esc(lastError[dir]) + "</small>" : "読み込み中…"}</div></div>`;
+    footer(dir, 0); return;
+  }
+  if (!rows.length) { showEnded(rowsEl, term); footer(dir, 0); return; }
+  rowsEl.innerHTML = rows.map(r => jpRow(r, th, A, l)).join(""); fitText();
+  const pages = paginate(rowsEl, false);
+  pageCount = pages.length; if (pageIdx >= pageCount) pageIdx = 0;
+  rowsEl.innerHTML = pages[pageIdx].map(i => jpRow(rows[i], th, A, l)).join("");
+  fitText();
+  footer(dir, rows.length);
+}
+
 function footer(dir, n) {
   const s = store[dir], parts = [];
   if (cfg.demo) parts.push('<span class="demo">デモ表示（ダミーデータ）</span>');
@@ -955,7 +1166,8 @@ function footer(dir, n) {
   if (!cfg.demo && s && partialNote[dir]) parts.push(`<span class="err">一部取得失敗: ${esc(partialNote[dir])}</span>`);
   if (lastError[dir] && s) parts.push(`<span class="err">更新失敗: ${esc(lastError[dir])}（前回のデータを表示中）</span>`);
   if (cfg.weather && wxErr) parts.push(`<span class="err">${esc(wxErr)}</span>`);
-  parts.push("出典: ODPT（公共交通オープンデータセンター）" + (cfg.weather ? "／天気: Open-Meteo.com" : "") + (cfg.hndLogo ? "／ロゴ: 羽田空港公式サイト" : "") + (cfg.logoCdn ? "／ロゴ: Soaring Symbols・各社公式サイト" : "") + "／非公式表示");
+  if (apNow() !== "HND") parts.push(`出典: ${esc(AP[apNow()].ja)} 公式サイト（${esc(AP[apNow()].src)}・私的使用）` + (cfg.weather ? "／天気: Open-Meteo.com" : "") + "／非公式表示");
+  else parts.push("出典: ODPT（公共交通オープンデータセンター）" +(cfg.weather ? "／天気: Open-Meteo.com" : "") + (cfg.hndLogo ? "／ロゴ: 羽田空港公式サイト" : "") + (cfg.logoCdn ? "／ロゴ: Soaring Symbols・各社公式サイト" : "") + "／非公式表示");
   const last = parts.pop();   // 出典は幅が足りなければ末尾を「…」で省略（他の項目と重ならないように）
   $("foot").innerHTML = [...parts.map(p => `<span>${p}</span>`), `<span class="src">${last}</span>`].join("<span>｜</span>");
 }
@@ -1004,15 +1216,27 @@ document.addEventListener("dblclick", e => { if (!e.target.closest("#settings"))
 function toggleFs() { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
 $("gear").onclick = openSettings;
 
-const VIEW_LABEL = v => { const [t, d] = v.split("-"); return `${t === "ALL" ? "全T" : t === "T2" ? "T2国内線" : t === "T2I" ? "T2国際線" : t} ${d === "arr" ? "到着" : "出発"}`; };
-$("s_views").innerHTML = VIEWS.map(v => `<label><input type="checkbox" value="${v}"> ${VIEW_LABEL(v)}</label>`).join("");
+const VIEW_LABEL = (v, ap = apNow()) => {
+  const [t, d] = v.split("-"), dj = d === "arr" ? "到着" : "出発";
+  if (ap !== "HND") return `${(AP[ap].terms[t] || {ja: t}).ja} ${dj}`;
+  return `${t === "ALL" ? "全T" : t === "T2" ? "T2国内線" : t === "T2I" ? "T2国際線" : t} ${dj}`;
+};
+$("s_airport").innerHTML = Object.entries(AP).map(([k, a]) => `<option value="${k}">${esc(a.ja)}（${k}）</option>`).join("");
+function drawViewChecks(ap, checked) {
+  $("s_views").innerHTML = viewsFor(ap).map(v => `<label><input type="checkbox" value="${v}"${checked.includes(v) ? " checked" : ""}> ${esc(VIEW_LABEL(v, ap))}</label>`).join("");
+}
+drawViewChecks(apNow(), cfg.views);
+$("s_airport").onchange = () => {
+  const ap = $("s_airport").value;
+  drawViewChecks(ap, ap === cfg.airport ? cfg.views : ((cfg.viewsBy || {})[ap] || defaultViews(ap)));
+};
 function drawLogoList() {
   const ks = Object.keys(LOGOS).sort();
   $("logolist").innerHTML = ks.length ? ks.map(k => `<span><img src="${esc(LOGOS[k])}" alt="">${esc(k)}</span>`).join("") : '<span>まだ読み込まれていません</span>';
 }
 function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo; $("s_local").checked = !!cfg.local;
-  [...$("s_views").querySelectorAll("input")].forEach(i => i.checked = cfg.views.includes(i.value));
+  $("s_airport").value = apNow(); drawViewChecks(apNow(), cfg.views);
   $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keepArr").value = cfg.keepArr; $("s_keepDep").value = cfg.keepDep;
   $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; $("s_style").value = cfg.style; $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_langsec").value = cfg.langsec;
   drawLogoList();
@@ -1023,6 +1247,7 @@ $("s_cancel").onclick = closeSettings;
 $("sf").onsubmit = e => {
   e.preventDefault();
   cfg = sanitize({
+    airport: $("s_airport").value, viewsBy: {...(cfg.viewsBy || {}), [cfg.airport]: cfg.views},
     key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked, local: $("s_local").checked,
     views: [...$("s_views").querySelectorAll("input:checked")].map(i => i.value),
     rotate: $("s_rotate").value, refresh: $("s_refresh").value, keepArr: $("s_keepArr").value, keepDep: $("s_keepDep").value, page: $("s_page").value,
@@ -1105,8 +1330,9 @@ function demoData(dir) {
 
 /* ---------- 起動 ---------- */
 if (SERVER) { $("s_serverbox").hidden = false; $("s_odptbox").hidden = true; }
+document.title = `${AP[apNow()].ja} フライト案内ボード（非公式）`;
 applyScale();
-if (!SERVER && !cfg.key1 && !cfg.key2 && !cfg.demo && !cfg.local) {
+if (!SERVER && apNow() === "HND" && !cfg.key1 && !cfg.key2 && !cfg.demo && !cfg.local) {
   $("rows").innerHTML = '<div id="msg"><div>はじめに設定が必要です<br><small>S キー（または画面をタップして右下の ⚙）で ODPT のアクセストークンを入力してください。<br>見た目だけ試す場合は「デモ表示」にチェック。</small></div></div>';
   setTimeout(openSettings, 300);
 } else {
