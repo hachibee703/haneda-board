@@ -31,6 +31,8 @@
   #main{flex:1;display:flex;flex-direction:column;padding:.5em .5em 0}
   #side{display:none}
   .st-intl #head2{display:none}
+  #board.off{background:#000}
+  #board.off>*{visibility:hidden}
   #board:not(.st-intl) #head{display:none}
   .st-intl #head .L{border-bottom-color:#58c63a}
   /* 3枚のパネル: 左=時刻・地名 / 中=便名 / 右=備考 */
@@ -227,6 +229,7 @@
       <input type="password" id="s_key2" placeholder="チャレンジ用トークンを持っている場合のみ"></label>
     <div class="note">トークンはこのブラウザ内にだけ保存され、ODPTのAPI以外へは送信しません。</div>
     <label><input type="checkbox" id="s_demo"> デモ表示（ダミーデータで見た目を確認）</label>
+    <label><input type="checkbox" id="s_local"> このPCの中継プログラム（haneda_local.py）から羽田空港公式サイトのデータを使う（全航空会社。起動していないときは ODPT に戻ります）</label>
   </fieldset>
   <fieldset><legend>表示する画面</legend>
     <div class="views" id="s_views"></div>
@@ -266,7 +269,7 @@
   </fieldset>
   <fieldset><legend>表示</legend>
     <label>データ更新間隔（秒、30以上） <input type="number" id="s_refresh" min="30" max="600"></label>
-    <label>到着済み／出発済みの便を残す時間（分） <input type="number" id="s_keep" min="0" max="180"></label>
+    <label>到着済みの便を残す時間（分・手荷物受取が終わるまでの目安。出発済みの便はすぐ消えます） <input type="number" id="s_keep" min="0" max="180"></label>
     <label>ページ送り間隔（秒） <input type="number" id="s_page" min="3" max="120"></label>
     <label>文字の大きさ（1.0 = 標準） <input type="number" id="s_scale" min="0.5" max="3" step="0.05"></label>
   </fieldset>
@@ -305,7 +308,7 @@ for (const t of ["ALL", "T1", "T2", "T3"]) for (const d of ["arr", "dep"]) VIEWS
 const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
 const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keep: 20, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true};
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keep: 20, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, local: false};
 // 羽田空港公式サイトの案内板用ロゴ（画像はリポジトリに置かず、閲覧時に各自のブラウザが公式サイトから直接読み込む）
 const HND_TILE = "https://tokyo-haneda.com/site_resource/flight/img/logo/";
 const HND_TILES = {"6J":"SNJ","NH":"ANA","BC":"SKY","JL":"JAL","7G":"SFJ","HD":"ADO","EK":"UAE","AC":"ACA","TG":"THA","UA":"UAL","PG":"BKP","UL":"ALK","AA":"AAL","AS":"ASA","KC":"KZR","6E":"IGO","QF":"QFA","QR":"QTR","LA":"LAN","SQ":"SIA","LH":"DLH","TK":"THY","OZ":"AAR","KE":"KAL","BA":"BAW","MM":"APJ","AF":"AFR","UO":"HKE","CX":"CPA","GS":"GCR","TR":"TGW","PR":"PAL","VJ":"VJC","IT":"TTW","CI":"CAL","AY":"FIN","AI":"AIC","VA":"VOZ","MU":"CES","FM":"CSH","CA":"CCA","CZ":"CSN","NZ":"ANZ","SC":"CDG","BR":"EVA","SK":"SAS","FJ":"FJI","LY":"ELY","MH":"MAS","GA":"GIA","ET":"ETH","AZ":"ITY","DL":"DAL","VN":"HVN","HO":"DKH","KL":"KLM","D7":"XAX"};
@@ -324,6 +327,7 @@ function loadCfg() {
   if (q.has("logos")) c.logoCdn = q.get("logos") !== "0";
   if (q.has("hndlogo")) c.hndLogo = q.get("hndlogo") !== "0";
   if (q.has("demo")) c.demo = q.get("demo") !== "0";
+  if (q.has("local")) c.local = q.get("local") !== "0";
   if (q.has("key")) c.key1 = q.get("key");
   if (q.has("key2")) c.key2 = q.get("key2");
   return sanitize(c);
@@ -350,7 +354,7 @@ function normView(v) {
 function saveCfg(c) {
   try {
     localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views, rotate: c.rotate,
-      refresh: c.refresh, keep: c.keep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather}));
+      refresh: c.refresh, keep: c.keep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, local: c.local}));
   } catch (e) {}
 }
 let cfg = loadCfg();
@@ -420,6 +424,13 @@ const lab = (k, l) => `${T[k].ja}${l ? `<span class="${LCLS(l)}">${esc(T[k][l])}
 
 /* ---------- データ取得 ---------- */
 const store = {arr: null, dep: null};
+const ENDED_MSG = "本日の運航は終了いたしました<br><small>Today's flights have ended.</small>";   // データは取れたが、この画面に出す便が無いとき
+// 第1・第2ターミナルは深夜（0〜5時）閉館なので、終了表示のあとは画面を消す。第3ターミナルは24時間運用で消さない
+function lightsOut(term) { const h = Math.floor(nowJst().min / 60); return (term === "T1" || term === "T2") && h < 5; }
+function showEnded(rowsEl, term) {
+  if (lightsOut(term)) { $("board").classList.add("off"); rowsEl.innerHTML = ""; }
+  else rowsEl.innerHTML = `<div id="msg"><div>${ENDED_MSG}</div></div>`;
+}
 let lastError = {arr: null, dep: null};
 // 航空会社（JAL・ANA）の運航情報。全国分なので羽田発着だけ使い、空港ターミナル側に同じ便があればそちらを優先する
 // 日本国内の空港（OpenFlights の国名が Japan のもの）。国内線/国際線の判定に使う
@@ -438,9 +449,29 @@ async function getJson(h, type, ops) {
     return {err: e.name === "AbortError" ? "タイムアウト" : "通信エラー（ネット接続/ブロックを確認）"};
   }
 }
+const LOCAL_URL = "http://127.0.0.1:8765";
+async function getLocal(dir) {   // 中継プログラムが動いていない・失敗したときは null（ODPT に戻る）
+  try {
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
+    const res = await fetch(`${LOCAL_URL}/flights?dir=${dir}`, {signal: ctl.signal, cache: "no-store"});
+    clearTimeout(to);
+    if (!res.ok) return null;
+    const j = await res.json();
+    return Array.isArray(j.list) && j.list.length ? j.list : null;
+  } catch (e) { return null; }
+}
 async function fetchDir(dir) {
   if (cfg.demo) { store[dir] = {list: demoData(dir), fetchedAt: Date.now(), host: "demo"}; lastError[dir] = null; return; }
   const A = dir === "arr", type = A ? "odpt:FlightInformationArrival" : "odpt:FlightInformationDeparture";
+  // このPCで中継プログラムが動いていれば、羽田空港公式サイトのデータ（全航空会社・運航会社つき・深夜便も）を使う
+  if (cfg.local) {
+    const loc = await getLocal(dir);
+    if (loc) {
+      store[dir] = {list: loc, fetchedAt: Date.now(), host: "tokyo-haneda.com（このPCのみ）", local: true,
+        dataDate: loc[0] && loc[0]["dc:date"], ops: ["odpt.Operator:HND-WEB"]};
+      lastError[dir] = null; partialNote[dir] = ""; return;
+    }
+  }
   // 国内線（HND-JAT）と国際線（HND-TIAT、チャレンジ限定）は配信元が分かれることがあるので、トークンのある全ホストから取って合わせる
   const hs = HOSTS.filter(h => cfg[h.keyField]);
   if (!hs.length) { lastError[dir] = "トークン未設定（S キーで設定）"; return; }
@@ -504,6 +535,7 @@ async function fetchLateSchedule() {
   } finally { lateSched.busy = false; }
 }
 function lateNightRows(dir, termFilter, now, have) {
+  if (store[dir]?.local) return [];                                 // 公式サイトのデータには深夜便の実データが入っている
   if (!lateSched.list.length || now < 18 * 60) return [];          // 夕方以降だけ、翌日 0〜6 時の便を足す
   if (termFilter !== "ALL" && termFilter !== "T3") return [];
   const A = dir === "arr", tm = jstDate(1), out = [];
@@ -547,6 +579,8 @@ function toRows(dir, termFilter) {
     let d = rel(eff, now);
     // rel は12時間以上前を「翌日」とみなすが、着いた／出た／欠航の便や実績時刻のある便は未来にならない（夜に朝の到着済み便が出ないように）
     if (d != null && d > 5 && (act != null || DONE.has(code) || code === "Cancelled")) d -= 1440;
+    // 出発は出発済みになった時点で消す。到着は到着後、手荷物受取が終わるころ（設定の分数）まで残す
+    if (!A && (code === "Departed" || code === "Takeoff" || code === "LeftGate")) continue;
     if (d != null && d < -cfg.keep && (DONE.has(code) || code === "Cancelled" || d < -180)) continue;
     const nums = Array.isArray(r["odpt:flightNumber"]) ? r["odpt:flightNumber"] : [r["odpt:flightNumber"]].filter(Boolean);
     rows.push({
@@ -556,7 +590,8 @@ function toRows(dir, termFilter) {
       via: (r["odpt:viaAirport"] || []).map(tail),
       nums, airline: tail(r["odpt:airline"]),
       gate: r[A ? "odpt:arrivalGate" : "odpt:departureGate"] || "",
-      code, info: arrInfoFilter(A, r["odpt:flightInformationSummary"] || r["odpt:flightInformationText"] || null), term, opBy: operatedBy(r, term),
+      code, info: arrInfoFilter(A, r["odpt:flightInformationSummary"] || r["odpt:flightInformationText"] || null), term,
+      opBy: src.local ? null : operatedBy(r, term),   // 公式サイトのデータは運航会社の便名が先頭に来るので推測しない
     });
   }
   // 同じ便名は毎日飛ぶので、今日の実データ（けさの同じ便）とは突き合わせない
@@ -774,7 +809,8 @@ function renderBoard() {
   }
   if (!rows.length) {
     const noT3 = term === "T3" && store[dir] && store[dir].ops && !store[dir].ops.includes("odpt.Operator:HND-TIAT") && !store[dir].list.some(r => terminalOf(r, dir) === "3");
-    rowsEl.innerHTML = `<div id="msg"><div>表示できる便がありません${noT3 ? "<br><small>第3ターミナル（国際線）のデータはチャレンジ限定です。設定で api-challenge.odpt.org 用のトークンを入れてください</small>" : term !== "ALL" ? "<br><small>（ターミナル情報が無い可能性があります。全ターミナルで確認してください）</small>" : ""}</div></div>`;
+    if (noT3) rowsEl.innerHTML = `<div id="msg"><div>表示できる便がありません<br><small>第3ターミナル（国際線）のデータはチャレンジ限定です。設定で api-challenge.odpt.org 用のトークンを入れてください</small></div></div>`;
+    else showEnded(rowsEl, term);
     footer(dir, 0); return;
   }
   rowsEl.innerHTML = rows.map(r => rowHtml(r, l, A)).join(""); fitText();   // 縮小後の行の高さでページ分けする
@@ -851,7 +887,8 @@ function renderDom(st, term, dir) {
   // 国内線の案内板なので国内線だけ（第2ターミナルには国際線の出発・到着もあり、データ上は Terminal2 になる）
   const all = toRows(dir, term), base = all && term !== "ALL" && term !== "T3" ? all.filter(r => !r.place || JP_AIRPORTS.has(r.place)) : all;
   if (base == null || !base.length) {
-    rowsEl.innerHTML = `<div id="msg"><div>${base == null ? (lastError[dir] ? "データを取得できませんでした<br><small>" + esc(lastError[dir]) + "</small>" : "読み込み中…") : "表示できる便がありません"}</div></div>`;
+    if (base != null) showEnded(rowsEl, term);
+    else rowsEl.innerHTML = `<div id="msg"><div>${lastError[dir] ? "データを取得できませんでした<br><small>" + esc(lastError[dir]) + "</small>" : "読み込み中…"}</div></div>`;
     footer(dir, 0); return;
   }
   const rows = expandRows(base), rh = r => st === "classic" ? classicRow(r, A) : modernRow(r);
@@ -935,7 +972,7 @@ function drawLogoList() {
   $("logolist").innerHTML = ks.length ? ks.map(k => `<span><img src="${esc(LOGOS[k])}" alt="">${esc(k)}</span>`).join("") : '<span>まだ読み込まれていません</span>';
 }
 function openSettings() {
-  $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo;
+  $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo; $("s_local").checked = !!cfg.local;
   [...$("s_views").querySelectorAll("input")].forEach(i => i.checked = cfg.views.includes(i.value));
   $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keep").value = cfg.keep;
   $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; $("s_style").value = cfg.style; $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_langsec").value = cfg.langsec;
@@ -947,7 +984,7 @@ $("s_cancel").onclick = closeSettings;
 $("sf").onsubmit = e => {
   e.preventDefault();
   cfg = sanitize({
-    key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked,
+    key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked, local: $("s_local").checked,
     views: [...$("s_views").querySelectorAll("input:checked")].map(i => i.value),
     rotate: $("s_rotate").value, refresh: $("s_refresh").value, keep: $("s_keep").value, page: $("s_page").value,
     scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, langsec: $("s_langsec").value,
@@ -1029,7 +1066,7 @@ function demoData(dir) {
 
 /* ---------- 起動 ---------- */
 applyScale();
-if (!cfg.key1 && !cfg.key2 && !cfg.demo) {
+if (!cfg.key1 && !cfg.key2 && !cfg.demo && !cfg.local) {
   $("rows").innerHTML = '<div id="msg"><div>はじめに設定が必要です<br><small>S キー（または画面をタップして右下の ⚙）で ODPT のアクセストークンを入力してください。<br>見た目だけ試す場合は「デモ表示」にチェック。</small></div></div>';
   setTimeout(openSettings, 300);
 } else {
