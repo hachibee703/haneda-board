@@ -1841,6 +1841,23 @@ function renderGate() {
 const ICON_DEP_W = `<svg viewBox="0 0 64 52"><rect x="1.5" y="1.5" width="61" height="49" rx="3" fill="none" stroke="#fff" stroke-width="3"/><path fill="#fff" d="M10 42h44v3H10z"/><path fill="#fff" d="M10 30l4-2 6 4 10-5-12-11 5-2 17 8 8-4c3-2 6-1 6 1s-2 3-5 5L20 37z"/></svg>`;
 setInterval(() => { if (gvOn()) renderGate(); }, 1000);   // 日英の切替（6秒）と点滅（1秒）
 
+/* ---------- 新しい版の確認 ----------
+   案内板は開きっぱなしで使うので、直した内容が届かない。10 分ごとに版を調べ、新しければ読み込み直す。
+   放送を流す設定のときは、読み込み直すと音の許可（タップ）が消えるので、自動では直さず「タップで更新」を出す */
+const BUILD = "2026-12-17c";
+setInterval(async () => {
+  try {
+    const h = await fetch(location.pathname + "?build=" + Date.now(), {cache: "no-store"}).then(r => r.text());
+    const b = (h.match(/const BUILD = "([^"]+)"/) || [])[1];
+    if (!b || b === BUILD) return;
+    if (!cfg.announce && !$("settings").classList.contains("open") && !annBusy) return location.reload();
+    if (document.getElementById("newver")) return;
+    const d = document.createElement("div"); d.id = "newver"; d.textContent = "🔄 新しい版があります（ここをタップで更新）";
+    d.style.cssText = "position:fixed;left:50%;top:.6em;transform:translateX(-50%);z-index:30;background:#ffd23f;color:#000;padding:.4em 1em;border-radius:.4em;font-size:max(14px,1.6vh);cursor:pointer";
+    d.onclick = () => location.reload(); document.body.appendChild(d);
+  } catch (e) {}
+}, 10 * 60e3);
+
 /* ---------- タイマー ---------- */let tRefresh, tRotate, tPage, tLang, viewStart = Date.now();
 async function refresh() {
   const dirs = gvOn() ? ["dep"] : [...new Set(cfg.views.map(v => v.split("-")[1]))];
