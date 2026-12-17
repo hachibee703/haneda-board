@@ -439,7 +439,7 @@
       <label><input type="checkbox" data-ann="general"> 館内放送（保安検査・液体物・税関・手荷物の注意など、15分に1回）</label>
     </div>
     <label>日本語の声 <select id="s_annvoice">
-      <option value="cs">七海・接客の話し方（おすすめ）</option><option value="hd">七海・高品質版</option><option value="nanami">七海・ふつう（前の声）</option>
+      <option value="hd">七海・高品質版（おすすめ）</option><option value="cs">七海・接客の話し方</option><option value="nanami">七海・ふつう（前の声）</option>
       <option value="aoi">葵</option><option value="mayu">真夕</option><option value="shiori">栞</option></select>
       <button type="button" id="s_annvtry">試聴</button></label>
     <label><input type="checkbox" id="s_annzk"> 国際線は中国語・韓国語でも案内する</label>
@@ -551,7 +551,7 @@ let VIEWS = viewsFor("HND");
 const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
 const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, announce: false, annEn: true, annZhKo: true, annVoice: "cs", annKinds: {}, gate: "", local: false, airport: "HND", viewsBy: {}, styleBy: {}};
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, announce: false, annEn: true, annZhKo: true, annVoice: "hd", annKinds: {}, gate: "", local: false, airport: "HND", viewsBy: {}, styleBy: {}};
 // 羽田空港公式サイトの案内板用ロゴ（画像はリポジトリに置かず、閲覧時に各自のブラウザが公式サイトから直接読み込む）
 const HND_TILE = "https://tokyo-haneda.com/site_resource/flight/img/logo/";
 const HND_TILES = {"6J":"SNJ","NH":"ANA","BC":"SKY","JL":"JAL","7G":"SFJ","HD":"ADO","EK":"UAE","AC":"ACA","TG":"THA","UA":"UAL","PG":"BKP","UL":"ALK","AA":"AAL","AS":"ASA","KC":"KZR","6E":"IGO","QF":"QFA","QR":"QTR","LA":"LAN","SQ":"SIA","LH":"DLH","TK":"THY","OZ":"AAR","KE":"KAL","BA":"BAW","MM":"APJ","AF":"AFR","UO":"HKE","CX":"CPA","GS":"GCR","TR":"TGW","PR":"PAL","VJ":"VJC","IT":"TTW","CI":"CAL","AY":"FIN","AI":"AIC","VA":"VOZ","MU":"CES","FM":"CSH","CA":"CCA","CZ":"CSN","NZ":"ANZ","SC":"CDG","BR":"EVA","SK":"SAS","FJ":"FJI","LY":"ELY","MH":"MAS","GA":"GIA","ET":"ETH","AZ":"ITY","DL":"DAL","VN":"HVN","HO":"DKH","KL":"KLM","D7":"XAX"};
@@ -1515,7 +1515,7 @@ async function annSay(text, lang) {
   if (lang === "ja") text = text.replace(/便/g, "びん");   // 「べん」と読まれないように
   if (annCloud !== false && annCtx) {
     try {
-      const r = await fetch(`api/tts?lang=${lang}&text=${encodeURIComponent(text)}` + (lang === "ja" ? "&v=" + encodeURIComponent(cfg.annVoice || "cs") : ""));
+      const r = await fetch(`api/tts?lang=${lang}&text=${encodeURIComponent(text)}` + (lang === "ja" ? "&v=" + encodeURIComponent(cfg.annVoice || "hd") : ""));
       if (!r.ok) { if (r.status === 503 || r.status === 404) annCloud = false; throw new Error("HTTP " + r.status); }
       const buf = await annCtx.decodeAudioData(await r.arrayBuffer());
       annCloud = true;
@@ -1844,7 +1844,7 @@ setInterval(() => { if (gvOn()) renderGate(); }, 1000);   // 日英の切替（6
 /* ---------- 新しい版の確認 ----------
    案内板は開きっぱなしで使うので、直した内容が届かない。10 分ごとに版を調べ、新しければ読み込み直す。
    放送を流す設定のときは、読み込み直すと音の許可（タップ）が消えるので、自動では直さず「タップで更新」を出す */
-const BUILD = "2026-12-17c";
+const BUILD = "2026-12-17d";
 setInterval(async () => {
   try {
     const h = await fetch(location.pathname + "?build=" + Date.now(), {cache: "no-store"}).then(r => r.text());
@@ -1944,7 +1944,7 @@ function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo; $("s_local").checked = !!cfg.local;
   $("s_airport").value = apNow(); drawViewChecks(apNow(), cfg.views);
   $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keepArr").value = cfg.keepArr; $("s_keepDep").value = cfg.keepDep;
-  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_announce").checked = !!cfg.announce; $("s_annen").checked = cfg.annEn !== false; $("s_annzk").checked = cfg.annZhKo !== false; $("s_annvoice").value = cfg.annVoice || "cs"; $("s_gate").value = cfg.gate || ""; document.querySelectorAll("[data-ann]").forEach(x => x.checked = (cfg.annKinds || {})[x.dataset.ann] !== false); $("s_langsec").value = cfg.langsec;
+  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_announce").checked = !!cfg.announce; $("s_annen").checked = cfg.annEn !== false; $("s_annzk").checked = cfg.annZhKo !== false; $("s_annvoice").value = cfg.annVoice || "hd"; $("s_gate").value = cfg.gate || ""; document.querySelectorAll("[data-ann]").forEach(x => x.checked = (cfg.annKinds || {})[x.dataset.ann] !== false); $("s_langsec").value = cfg.langsec;
   drawLogoList();
   $("settings").classList.add("open");
 }
