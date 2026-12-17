@@ -1251,7 +1251,7 @@ function jpRow(r, th, A, l, k) {
     al2: `<div class="an">${shares[0] ? esc(alName(shares[0], th)) : ""}</div>`,
     flno2: `<div class="fn">${shares[0] ? esc(fno(shares[0])) : ""}</div>`,
     term: `<div class="tm">${r.term ? "T" + esc(r.term) : ""}</div>`,
-    gate: `<div class="g">${th.gateLabel ? `<small>${th.en || l === "en" ? "Gate" : "搭乗口"}</small>` : ""}${r.gate ? `<b class="${gcls}">${esc(String(r.gate).split(",")[0])}</b>` : ""}</div>`,
+    gate: `<div class="g">${th.gateLabel && r.gate ? `<small>${th.en || l === "en" ? "Gate" : "搭乗口"}</small>` : ""}${r.gate ? `<b class="${gcls}">${esc(String(r.gate).split(",")[0])}</b>` : ""}</div>`,
     rmk: `<div class="rm${JP_WARN.has(r.code) ? " on" : ""}${cancel ? " cx" : ""}${note ? " nt" : ""}${quiet ? " ok" : ""} k-${esc(r.code || "none")}">${sym}${dot}<span>${esc(rm)}</span>${rmSec && rmSec !== rm ? `<span class="sec ${LCLS(secL)}">${esc(rmSec)}</span>` : ""}</div>`,
   };
   const mark = th.mark && jpSoon(r.code) ? " mk" : "";
