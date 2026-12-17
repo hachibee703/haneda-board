@@ -1513,15 +1513,15 @@ function annText(r, kind) {
   const alEn = (typeof AL_EN !== "undefined" && AL_EN[pre]) || pre;
   const ap = AIRPORTS[r.place] || [r.place || "", r.place || ""];
   const pj = String(ap[0]).replace(/[\s　]/g, ""), pe = String(ap[1] || "").replace(/\(.*?\)|（.*?）/g, "").trim();
-  const head = `${alJa}${no}便、${pj}行きをご利用のお客様にご案内いたします。`;
+  const head = `${alJa}、${no}便、${pj}行きをご利用のお客様にご案内いたします。`;
   const enHead = `Ladies and gentlemen, ${alEn} flight ${noEn} to ${pe}`;
   const gEn = r.gate ? String(r.gate) : "", g = gEn ? kanaGate(gEn) : "";
   const hm = v => v == null ? "" : kanaTime(v);
-  if (kind === "board") return {ja: head + `${alJa}${no}便は、ただいまより${g ? g + "番搭乗口から" : ""}機内へのご案内を開始いたします。搭乗券をお手元にご用意ください。`, en: `${enHead} is now boarding${gEn ? " at gate " + gEn : ""}.`};
-  if (kind === "final") return {ja: `${alJa}${no}便、${pj}行きは、まもなく出発いたします。ご搭乗のお客様は、${g ? g + "番搭乗口まで" : "搭乗口まで"}お急ぎください。`, en: `${enHead} is now ready for departure. Passengers should proceed immediately to${gEn ? " gate " + gEn : " the gate"}.`};
-  if (kind === "cancel") return {ja: head + `${alJa}${no}便は、欠航となりました。ご迷惑をおかけいたしますことを、深くお詫び申し上げます。`, en: `${enHead} has been cancelled. We apologize for the inconvenience.`};
-  if (kind === "delay") return {ja: head + (r.changed != null ? `${alJa}${no}便の出発時刻は、${hm(r.changed)}に変更となりました。` : `${alJa}${no}便は、出発が遅れております。`) + "お急ぎのところ、ご迷惑をおかけいたします。", en: `${enHead} has been delayed.` + (r.changed != null ? ` The new departure time is ${String(Math.floor(r.changed / 60) % 24).padStart(2, "0")}:${String(r.changed % 60).padStart(2, "0")}.` : "")};
-  if (kind === "gate") return {ja: head + `${alJa}${no}便の搭乗口は、${g}番に変更となりました。`, en: `${enHead} will now depart from gate ${gEn}.`};
+  if (kind === "board") return {ja: head + `${alJa}、${no}便は、ただいまより${g ? g + "番搭乗口から" : ""}機内へのご案内を開始いたします。搭乗券をお手元にご用意ください。`, en: `${enHead} is now boarding${gEn ? " at gate " + gEn : ""}.`};
+  if (kind === "final") return {ja: `${alJa}、${no}便、${pj}行きは、まもなく出発いたします。ご搭乗のお客様は、${g ? g + "番搭乗口まで" : "搭乗口まで"}お急ぎください。`, en: `${enHead} is now ready for departure. Passengers should proceed immediately to${gEn ? " gate " + gEn : " the gate"}.`};
+  if (kind === "cancel") return {ja: head + `${alJa}、${no}便は、欠航となりました。ご迷惑をおかけいたしますことを、深くお詫び申し上げます。`, en: `${enHead} has been cancelled. We apologize for the inconvenience.`};
+  if (kind === "delay") return {ja: head + (r.changed != null ? `${alJa}、${no}便の出発時刻は、${hm(r.changed)}に変更となりました。` : `${alJa}、${no}便は、出発が遅れております。`) + "お急ぎのところ、ご迷惑をおかけいたします。", en: `${enHead} has been delayed.` + (r.changed != null ? ` The new departure time is ${String(Math.floor(r.changed / 60) % 24).padStart(2, "0")}:${String(r.changed % 60).padStart(2, "0")}.` : "")};
+  if (kind === "gate") return {ja: head + `${alJa}、${no}便の搭乗口は、${g}番に変更となりました。`, en: `${enHead} will now depart from gate ${gEn}.`};
   return null;
 }
 // データ更新のたびに、出発便の変化を調べて放送を積む（最初の1回は今の状態を覚えるだけ）
