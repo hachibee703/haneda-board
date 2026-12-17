@@ -1508,7 +1508,7 @@ function annText(r, kind) {
   const n0 = String(r.nums[0] || ""), m = n0.match(/^([A-Z0-9]{2})\s*0*(\d+)/);
   const pre = m ? m[1] : "", noEn = m ? m[2] : n0, no = /^\d+$/.test(noEn) ? kanaNum(noEn) : noEn;
   // 放送での呼び方（表示名と違う会社）。ANA は空港の放送では「全日空」
-  const AL_SAY = {NH: "全日空", JL: "日本航空", BC: "スカイマーク", HD: "エア・ドゥ", "6J": "ソラシドエア", "7G": "スターフライヤー", NU: "日本トランスオーシャン航空", MM: "ピーチ", GK: "ジェットスター", NQ: "エアージャパン"};
+  const AL_SAY = {NH: "全日空", JL: "日本航空", BC: "スカイマーク", HD: "エアドゥ", "6J": "ソラシドエア", "7G": "スターフライヤー", NU: "日本トランスオーシャン航空", MM: "ピーチ", GK: "ジェットスター", NQ: "エアージャパン"};
   const alJa = AL_SAY[pre] || (AIRLINES[IATA2ICAO[pre]] || AIRLINES[r.airline] || [])[0] || pre;
   const alEn = (typeof AL_EN !== "undefined" && AL_EN[pre]) || pre;
   const ap = AIRPORTS[r.place] || [r.place || "", r.place || ""];
