@@ -120,7 +120,7 @@
   .crow .t{font-size:1em;text-align:left;padding:0}
   .crow .t.c{color:#f1e260}
   .crow .pj{font-size:1em;font-weight:700;white-space:nowrap;overflow:hidden}
-  .crow .pj.sp{text-align:justify;text-align-last:justify;padding-right:1.3em}
+  .crow .pj.sp{text-align:justify;text-align-last:justify;width:4em;max-width:100%;box-sizing:border-box}   /* 4文字までは同じ幅に均等割り（福　岡 と 山口宇部 の両端をそろえる） */
   .crow .pe{font-size:.82em;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .crow .lg{grid-column:5 / span 2;display:flex;align-items:center;gap:.35em}
   .crow .lg .logo{width:3.3em;height:.95em}
@@ -1151,7 +1151,7 @@ function classicHead(term, A) {
 }
 function classicRow(r, A) {
   const n = AIRPORTS[r.place] || [r.place || "—", ""];
-  const short = [...n[0]].length <= 3 && !/[()（）]/.test(n[0]);
+  const short = [...n[0]].length <= 4 && !/[()（）]/.test(n[0]);
   const [pre, no] = splitNum(r.num);
   const ex = String(r.gate || "").split(/[^0-9A-Za-z]+/).filter(Boolean).map(x => `<b>${esc(x)}</b>`).join("");
   return `<div class="crow cg"><div class="t">${fmt(r.sched)}</div><div class="t c">${fmt(r.changed)}</div>
@@ -1391,7 +1391,7 @@ function footer(dir, n) {
    空港の「ピンポンパンポーン」に似せたチャイム → 日本語 →（設定で）英語 → 終わりのチャイム の順で流す。
    ブラウザは画面に一度触れるまで音を出させないので、最初に1回タップしてもらう。 */
 var annCtx = null, annReady = false, annBusy = false, annPrimed = false;   // var: 設定の読み込み（applyScale）から先に呼ばれても困らないように
-var annQ = [], annState = new Map();
+var annQ = [], annState = new Map(), annDone = new Set();   // annDone: 便ごとに流した放送（同じ放送を2回流さない）
 function annUnlock() {
   if (annReady) return;
   try { annCtx = annCtx || new (window.AudioContext || window.webkitAudioContext)(); annCtx.resume(); } catch (e) {}
@@ -1399,6 +1399,7 @@ function annUnlock() {
   annReady = true; annBadge();
 }
 ["pointerdown", "keydown", "touchstart"].forEach(ev => window.addEventListener(ev, annUnlock, {capture: true}));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && annCtx && annCtx.state !== "running") annCtx.resume().catch(() => {}); });
 function annBadge() {
   let b = document.getElementById("annbadge");
   if (!document.body) return;
@@ -1474,6 +1475,8 @@ function annSayLocal(text, lang) {
 async function annRun() {
   if (annBusy || !annQ.length || !annReady) return;
   annBusy = true;
+  // 画面を消した・別のアプリに行ったあとは音が止まっていることがあるので、流す前に起こす
+  if (annCtx && annCtx.state !== "running") { try { await annCtx.resume(); } catch (e) {} }
   while (annQ.length) {
     const a = annQ.shift();
     await annChime(true);
@@ -1541,11 +1544,31 @@ function announceCheck() {
     if (cur.code !== prev.code) kind = /^(NowBoarding|Boarding)$/.test(cur.code) ? "board" : cur.code === "FinalCall" ? "final" : cur.code === "Cancelled" ? "cancel" : /^(Delayed|NewTime)$/.test(cur.code) ? "delay" : null;
     if (!kind && prev.gate && cur.gate && prev.gate !== cur.gate) kind = "gate";
     if (!kind && cur.changed != null && prev.changed != null && cur.changed !== prev.changed && cur.changed > prev.changed) kind = "delay";
-    const a = kind && annText(r, kind);
-    if (a && annQ.length < 6) annQ.push(a);
+    if (kind) annPush(r, key, kind);
+  }
+  // 時刻での放送（本物の空港と同じく、出発の何分前に流す）。状態の更新が来ないデータでも流れる
+  //   国内線: 搭乗開始 20 分前・最終案内 12 分前 / 国際線: 30 分前・20 分前。遅れて開いても 5 分以内なら流す
+  for (const term of terms) {
+    const intl = !!termDef(term).intl;
+    for (const r of (toRows("dep", term) || [])) {
+      const key = (r.nums[0] || "") + "@" + r.sched;
+      if (/^(Departed|Cancelled|GateClosed|Closed)$/.test(r.code || "")) continue;
+      const left = rel(r.changed ?? r.sched, now); if (left == null) continue;
+      const [bd, fc] = intl ? [30, 20] : [20, 12];
+      if (left <= fc && left > fc - 5) annPush(r, key, "final");
+      else if (left <= bd && left > bd - 5) annPush(r, key, "board");
+    }
   }
   annPrimed = true;
   annRun();
+}
+// 同じ便の同じ放送は1回だけ（状態の変化と時刻の両方から来ても重ねない）
+function annPush(r, key, kind) {
+  const id = key + "#" + kind;
+  if (annDone.has(id) || annQ.length >= 6) return;
+  if (kind === "board" && annDone.has(key + "#final")) return;
+  const a = annText(r, kind); if (!a) return;
+  annDone.add(id); annQ.push(a);
 }
 function annTest() {
   annUnlock();
