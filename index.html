@@ -37,7 +37,7 @@
   .st-intl #head .L{border-bottom-color:#58c63a}
   /* 3枚のパネル: 左=時刻・地名 / 中=便名 / 右=備考 */
   .cols{display:grid;grid-template-columns:minmax(0,41fr) minmax(0,37fr) minmax(0,22fr);column-gap:.45em}
-  .cols.dep{grid-template-columns:minmax(0,35fr) minmax(0,39fr) minmax(0,5.5fr) minmax(0,20.5fr)}
+  .cols.dep{grid-template-columns:minmax(0,35fr) minmax(0,39fr) minmax(4.2em,5.5fr) minmax(0,20.5fr)}   /* 搭乗口は3桁が入る幅を必ず取る（タブレットなど横幅が狭い画面で切れないように） */
   /* 見出し */
   #head{flex:none}
   #head>div{background:var(--head);display:flex;flex-direction:column;justify-content:flex-end;padding:.35em .6em .25em}
@@ -175,6 +175,7 @@
     background:var(--jbg);color:var(--jtxt)}
   .st-jp #main{padding:.45em .5em 0}
   .st-jp #rows{margin-top:0}
+  #annbadge{position:fixed;left:50%;bottom:1em;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:.5em 1em;border-radius:.5em;font-size:14px;z-index:50;pointer-events:none}
   .jh .jpg{order:5;margin-left:auto;font-size:1.05em;font-weight:700;white-space:nowrap;opacity:.9}
   .jh .jpg~*{margin-left:0}
   .jh{display:flex;align-items:center;gap:.7em;background:var(--jhd);color:var(--jhdt);padding:.35em .7em;border-bottom:.16em solid var(--jacc)}
@@ -384,6 +385,9 @@
   </fieldset>
   <fieldset><legend>天気</legend>
     <label><input type="checkbox" id="s_weather"> 出発地／行先の天気マークを表示（Open-Meteo の現在の天気。30分ごとに更新）</label>
+    <label><input type="checkbox" id="s_announce"> 出発便の搭乗案内を放送（「ピンポンパンポーン」＋合成音声。搭乗開始・最終案内・欠航・時刻変更・搭乗口変更のとき）</label>
+    <label><input type="checkbox" id="s_annen"> 放送のあとに英語でも案内する <button type="button" id="s_anntest">テスト放送</button></label>
+    <div class="note">ブラウザの決まりで、ページを開いたあと一度画面をタップするまで音は出ません。声は端末に入っている日本語の音声を使います。</div>
     <label><input type="checkbox" id="s_foot"> 一番下の行（取得時刻・便数・出典など）を表示（タブレットで重なるときは外す）</label>
   </fieldset>
   <fieldset><legend>言語</legend>
@@ -491,7 +495,7 @@ let VIEWS = viewsFor("HND");
 const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
 const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, local: false, airport: "HND", viewsBy: {}, styleBy: {}};
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, announce: false, annEn: true, local: false, airport: "HND", viewsBy: {}, styleBy: {}};
 // 羽田空港公式サイトの案内板用ロゴ（画像はリポジトリに置かず、閲覧時に各自のブラウザが公式サイトから直接読み込む）
 const HND_TILE = "https://tokyo-haneda.com/site_resource/flight/img/logo/";
 const HND_TILES = {"6J":"SNJ","NH":"ANA","BC":"SKY","JL":"JAL","7G":"SFJ","HD":"ADO","EK":"UAE","AC":"ACA","TG":"THA","UA":"UAL","PG":"BKP","UL":"ALK","AA":"AAL","AS":"ASA","KC":"KZR","6E":"IGO","QF":"QFA","QR":"QTR","LA":"LAN","SQ":"SIA","LH":"DLH","TK":"THY","OZ":"AAR","KE":"KAL","BA":"BAW","MM":"APJ","AF":"AFR","UO":"HKE","CX":"CPA","GS":"GCR","TR":"TGW","PR":"PAL","VJ":"VJC","IT":"TTW","CI":"CAL","AY":"FIN","AI":"AIC","VA":"VOZ","MU":"CES","FM":"CSH","CA":"CCA","CZ":"CSN","NZ":"ANZ","SC":"CDG","BR":"EVA","SK":"SAS","FJ":"FJI","LY":"ELY","MH":"MAS","GA":"GIA","ET":"ETH","AZ":"ITY","DL":"DAL","VN":"HVN","HO":"DKH","KL":"KLM","D7":"XAX"};
@@ -518,6 +522,7 @@ function loadCfg() {
   if (q.has("style")) c.style = q.get("style");
   if (q.has("weather")) c.weather = q.get("weather") !== "0";
   if (q.has("foot")) c.foot = q.get("foot") !== "0";
+  if (q.has("announce")) c.announce = q.get("announce") !== "0";
   if (q.has("logos")) c.logoCdn = q.get("logos") !== "0";
   if (q.has("hndlogo")) c.hndLogo = q.get("hndlogo") !== "0";
   if (q.has("demo")) c.demo = q.get("demo") !== "0";
@@ -568,7 +573,7 @@ function normView(v, ap = "HND") {
 function saveCfg(c) {
   try {
     localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views, rotate: c.rotate,
-      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, foot: c.foot, local: c.local,
+      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, foot: c.foot, announce: c.announce, annEn: c.annEn, local: c.local,
       airport: c.airport, viewsBy: {...(c.viewsBy || {}), [c.airport]: c.views}, styleBy: {...(c.styleBy || {}), [c.airport]: c.style}}));
   } catch (e) {}
 }
@@ -1381,13 +1386,132 @@ function footer(dir, n) {
   $("foot").innerHTML = [...parts.map(p => `<span>${p}</span>`), `<span class="src">${last}</span>`].join("<span>｜</span>");
 }
 
-/* ---------- タイマー ---------- */
-let tRefresh, tRotate, tPage, tLang, viewStart = Date.now();
+/* ---------- 搭乗案内の放送（チャイム＋合成音声） ----------
+   出発便の状態が「搭乗中」「最終案内」「欠航」「時刻変更」になったとき、搭乗口が変わったときに、
+   空港の「ピンポンパンポーン」に似せたチャイム → 日本語 →（設定で）英語 → 終わりのチャイム の順で流す。
+   ブラウザは画面に一度触れるまで音を出させないので、最初に1回タップしてもらう。 */
+var annCtx = null, annReady = false, annBusy = false, annPrimed = false;   // var: 設定の読み込み（applyScale）から先に呼ばれても困らないように
+var annQ = [], annState = new Map();
+function annUnlock() {
+  if (annReady) return;
+  try { annCtx = annCtx || new (window.AudioContext || window.webkitAudioContext)(); annCtx.resume(); } catch (e) {}
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+  annReady = true; annBadge();
+}
+["pointerdown", "keydown", "touchstart"].forEach(ev => window.addEventListener(ev, annUnlock, {capture: true}));
+function annBadge() {
+  let b = document.getElementById("annbadge");
+  if (!document.body) return;
+  const need = cfg.announce && !annReady;
+  if (!need) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "annbadge"; b.textContent = "🔊 画面をタップすると搭乗案内の放送が流れます"; document.body.appendChild(b); }
+}
+// 鉄琴のような音（基音＋倍音、すぐ減衰）
+function annTone(f, t0, dur) {
+  const c = annCtx, g = c.createGain();
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.32, t0 + .012); g.gain.exponentialRampToValueAtTime(.001, t0 + dur);
+  g.connect(c.destination);
+  [[1, 1], [2, .28], [3, .08], [4.2, .05]].forEach(([m, a]) => {
+    const o = c.createOscillator(), og = c.createGain(); o.type = "sine"; o.frequency.value = f * m; og.gain.value = a;
+    o.connect(og); og.connect(g); o.start(t0); o.stop(t0 + dur + .05);
+  });
+}
+// 上りの4音（ピンポンパンポーン）／下りの4音（終わり）
+function annChime(up) {
+  return new Promise(res => {
+    if (!annCtx) return res();
+    const notes = up ? [523.25, 659.25, 783.99, 1046.5] : [1046.5, 783.99, 659.25, 523.25];   // ド・ミ・ソ・ド
+    const t = annCtx.currentTime + .05, gap = .42;
+    notes.forEach((f, i) => annTone(f, t + i * gap, i === 3 ? 2.2 : 1.1));
+    setTimeout(res, (gap * 3 + 1.6) * 1000);
+  });
+}
+function annVoice(lang) {
+  const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.replace("_", "-").toLowerCase().startsWith(lang));
+  const pref = lang === "ja" ? /Nanami|Kyoko|O-ren|Haruka|Ayumi|Google/ : /Jenny|Aria|Samantha|Google US|Karen|Daniel/;
+  return vs.find(v => pref.test(v.name)) || vs[0] || null;
+}
+function annSay(text, lang) {
+  return new Promise(res => {
+    if (!text) return res();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === "ja" ? "ja-JP" : "en-US"; const v = annVoice(lang); if (v) u.voice = v;
+    u.rate = lang === "ja" ? .95 : .9; u.pitch = 1.05; u.volume = 1;
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    u.onend = fin; u.onerror = fin; setTimeout(fin, 30000);
+    speechSynthesis.speak(u);
+  });
+}
+async function annRun() {
+  if (annBusy || !annQ.length || !annReady) return;
+  annBusy = true;
+  while (annQ.length) {
+    const a = annQ.shift();
+    await annChime(true);
+    await annSay(a.ja, "ja");
+    if (cfg.annEn && a.en) { await new Promise(r => setTimeout(r, 500)); await annSay(a.en, "en"); }
+    await new Promise(r => setTimeout(r, 300));
+    await annChime(false);
+    await new Promise(r => setTimeout(r, 2500));
+  }
+  annBusy = false;
+}
+// 1便ぶんの放送文
+function annText(r, kind) {
+  const n0 = String(r.nums[0] || ""), m = n0.match(/^([A-Z0-9]{2})\s*0*(\d+)/);
+  const pre = m ? m[1] : "", no = m ? m[2] : n0;
+  const alJa = (AIRLINES[IATA2ICAO[pre]] || AIRLINES[r.airline] || [])[0] || pre;
+  const alEn = (typeof AL_EN !== "undefined" && AL_EN[pre]) || pre;
+  const ap = AIRPORTS[r.place] || [r.place || "", r.place || ""];
+  const pj = String(ap[0]).replace(/[\s　]/g, ""), pe = String(ap[1] || "").replace(/\(.*?\)|（.*?）/g, "").trim();
+  const head = `${alJa}${no}便、${pj}行きをご利用のお客様にご案内いたします。`;
+  const enHead = `Ladies and gentlemen, ${alEn} flight ${no} to ${pe}`;
+  const g = r.gate ? String(r.gate) : "";
+  const hm = v => v == null ? "" : `${Math.floor(v / 60) % 24}時${v % 60 ? (v % 60) + "分" : ""}`;
+  if (kind === "board") return {ja: head + `${alJa}${no}便は、ただいまより${g ? g + "番搭乗口から" : ""}機内へのご案内を開始いたします。搭乗券をお手元にご用意ください。`, en: `${enHead} is now boarding${g ? " at gate " + g : ""}.`};
+  if (kind === "final") return {ja: `${alJa}${no}便、${pj}行きは、まもなく出発いたします。ご搭乗のお客様は、${g ? g + "番搭乗口まで" : "搭乗口まで"}お急ぎください。`, en: `${enHead} is now ready for departure. Passengers should proceed immediately to${g ? " gate " + g : " the gate"}.`};
+  if (kind === "cancel") return {ja: head + `${alJa}${no}便は、欠航となりました。ご迷惑をおかけいたしますことを、深くお詫び申し上げます。`, en: `${enHead} has been cancelled. We apologize for the inconvenience.`};
+  if (kind === "delay") return {ja: head + (r.changed != null ? `${alJa}${no}便の出発時刻は、${hm(r.changed)}に変更となりました。` : `${alJa}${no}便は、出発が遅れております。`) + "お急ぎのところ、ご迷惑をおかけいたします。", en: `${enHead} has been delayed.` + (r.changed != null ? ` The new departure time is ${String(Math.floor(r.changed / 60) % 24).padStart(2, "0")}:${String(r.changed % 60).padStart(2, "0")}.` : "")};
+  if (kind === "gate") return {ja: head + `${alJa}${no}便の搭乗口は、${g}番に変更となりました。`, en: `${enHead} will now depart from gate ${g}.`};
+  return null;
+}
+// データ更新のたびに、出発便の変化を調べて放送を積む（最初の1回は今の状態を覚えるだけ）
+function announceCheck() {
+  if (!cfg.announce || cfg.demo && !cfg.annDemo) return;
+  const terms = [...new Set(cfg.views.filter(v => v.endsWith("-dep")).map(v => v.split("-")[0]))];
+  if (!terms.length || !store.dep) return;
+  const now = nowJst().min, seen = new Set();
+  for (const term of terms) for (const r of (toRows("dep", term) || [])) {
+    const key = (r.nums[0] || "") + "@" + r.sched; if (seen.has(key)) continue; seen.add(key);
+    const prev = annState.get(key), cur = {code: r.code || "", gate: r.gate || "", changed: r.changed};
+    annState.set(key, cur);
+    if (!annPrimed || !prev) continue;
+    const soon = r.sched == null || (rel(r.sched, now) ?? 0) > -120;   // 何時間も前の便は流さない
+    if (!soon) continue;
+    let kind = null;
+    if (cur.code !== prev.code) kind = /^(NowBoarding|Boarding)$/.test(cur.code) ? "board" : cur.code === "FinalCall" ? "final" : cur.code === "Cancelled" ? "cancel" : /^(Delayed|NewTime)$/.test(cur.code) ? "delay" : null;
+    if (!kind && prev.gate && cur.gate && prev.gate !== cur.gate) kind = "gate";
+    if (!kind && cur.changed != null && prev.changed != null && cur.changed !== prev.changed && cur.changed > prev.changed) kind = "delay";
+    const a = kind && annText(r, kind);
+    if (a && annQ.length < 6) annQ.push(a);
+  }
+  annPrimed = true;
+  annRun();
+}
+function annTest() {
+  annUnlock();
+  const rows = store.dep ? (toRows("dep", (cfg.views.find(v => v.endsWith("-dep")) || "ALL-dep").split("-")[0]) || []) : [];
+  const r = rows.find(x => x.nums.length && x.place) || {nums: ["NH123"], place: "CTS", gate: "61", airline: "ANA", code: "NowBoarding"};
+  annQ.push(annText(r, "board")); annRun();
+}
+
+/* ---------- タイマー ---------- */let tRefresh, tRotate, tPage, tLang, viewStart = Date.now();
 async function refresh() {
   const dirs = [...new Set(cfg.views.map(v => v.split("-")[1]))];
   await Promise.all(dirs.map(fetchDir));
   render();
   fetchWeather();
+  announceCheck();
 }
 function startTimers() {
   [tRefresh, tRotate, tPage, tLang].forEach(clearInterval);
@@ -1461,12 +1585,13 @@ function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo; $("s_local").checked = !!cfg.local;
   $("s_airport").value = apNow(); drawViewChecks(apNow(), cfg.views);
   $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keepArr").value = cfg.keepArr; $("s_keepDep").value = cfg.keepDep;
-  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_langsec").value = cfg.langsec;
+  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_announce").checked = !!cfg.announce; $("s_annen").checked = cfg.annEn !== false; $("s_langsec").value = cfg.langsec;
   drawLogoList();
   $("settings").classList.add("open");
 }
 function closeSettings() { $("settings").classList.remove("open"); }
 $("s_cancel").onclick = closeSettings;
+$("s_anntest").onclick = () => { cfg.annEn = $("s_annen").checked; annTest(); };
 $("sf").onsubmit = e => {
   e.preventDefault();
   cfg = sanitize({
@@ -1474,7 +1599,7 @@ $("sf").onsubmit = e => {
     key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked, local: $("s_local").checked,
     views: [...$("s_views").querySelectorAll("input:checked")].map(i => i.value),
     rotate: $("s_rotate").value, refresh: $("s_refresh").value, keepArr: $("s_keepArr").value, keepDep: $("s_keepDep").value, page: $("s_page").value,
-    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, foot: $("s_foot").checked, langsec: $("s_langsec").value,
+    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, foot: $("s_foot").checked, announce: $("s_announce").checked, annEn: $("s_annen").checked, langsec: $("s_langsec").value,
   });
   saveCfg(cfg); applyScale(); viewIdx = 0; pageIdx = 0; store.arr = store.dep = null; closeSettings(); startTimers(); refresh();
 };
@@ -1509,6 +1634,7 @@ $("s_logoclear").onclick = () => { LOGOS = {}; saveLogos(); drawLogoList(); rend
 function applyScale() {
   document.documentElement.style.setProperty("--scale", cfg.scale);
   $("foot").style.display = cfg.foot === false ? "none" : "";   // 一番下の行を隠す（設定）
+  if (typeof annBadge === "function") annBadge();
 }
 
 /* ---------- デモデータ（ODPTと同じ形式のダミー） ---------- */
