@@ -146,45 +146,88 @@ async function odptAirline(ctx, ap, dir) {
 
 /* ===================== 関西・伊丹（AeroDataBox で全便） =====================
    Cloudflare に ADB_KEY（RapidAPI の AeroDataBox の鍵）があれば、全航空会社の便をここから取る。
-   1回の問い合わせ（2ユニット）で出発・到着の両方が来るので、空港ごとに1回だけ問い合わせて ADB_TTL 秒（既定 900 秒）使い回す。
-   問い合わせは誰かが画面を見ている間だけ起きる。 */
+   1回の問い合わせ（2ユニット）で出発・到着の両方、12時間分が来る。
+   無料プランは月400ユニット（=200回）なので、月の残り回数と残り時間から「次に問い合わせてよい間隔」を毎回計算し、
+   関西・伊丹の両方を1か月見続けても使い切らないようにする（回数は KV の ADB_KV に記録）。
+   問い合わせは誰かが画面を見ている間だけ起きる。見ていない時間の分は、あとで間隔が短くなる。 */
 const ADB_STATUS = {CheckIn: "CheckIn", Boarding: "NowBoarding", GateClosed: "BoardingComplete", Departed: "Departed",
   Delayed: "Delayed", Arrived: "Arrived", Canceled: "Cancelled", CanceledUncertain: "Cancelled"};
 const ITM_NORTH = new Set(["JL", "MZ", "NU", "JH"]);   // 伊丹の北ターミナル（JAL 側）。それ以外は南（ANA 側）
+const ADB_AIRPORTS = 2;                                 // 回数を分け合う空港の数（関西・伊丹）
 const adbHm = t => { const s = (t && t.local) || ""; return s.length >= 16 ? s.slice(11, 16) : ""; };
 const adbDate = t => { const s = (t && t.local) || ""; return s.slice(0, 10); };
+// RapidAPI の回数は登録した日（既定 17 日）を境に毎月戻る。今の期間の始まりと終わり（JST）
+function adbPeriod(env) {
+  const day = Math.min(28, Math.max(1, +env.ADB_RESET_DAY || 17));
+  const j = new Date(Date.now() + 9 * 3600e3);
+  let y = j.getUTCFullYear(), m = j.getUTCMonth();
+  if (j.getUTCDate() < day) m -= 1;
+  const start = Date.UTC(y, m, day) - 9 * 3600e3, end = Date.UTC(y, m + 1, day) - 9 * 3600e3;
+  return {id: new Date(start + 9 * 3600e3).toISOString().slice(0, 10), start, end};
+}
+async function adbFetch(env, ap) {
+  const p = n => String(n).padStart(2, "0");
+  const t = d => `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  const from = new Date(Date.now() + 9 * 3600e3 - 3600e3), to = new Date(from.getTime() + 12 * 3600e3 - 60e3);   // 1時間前〜11時間後（12時間まで）
+  const url = `https://aerodatabox.p.rapidapi.com/flights/airports/iata/${ap}/${t(from)}/${t(to)}?withLeg=false&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false`;
+  const r = await fetch(url, {headers: {"X-RapidAPI-Key": env.ADB_KEY, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com"}});
+  if (r.status === 204) return {departures: [], arrivals: []};
+  if (!r.ok) throw new Error(`AeroDataBox HTTP ${r.status}${r.status === 429 ? "（回数の上限）" : r.status === 403 ? "（プランに登録されていない）" : ""}`);
+  return r.json();
+}
 async function adbRaw(ctx, ap) {
-  const ttl = Math.max(120, +ctx.env.ADB_TTL || 900);
-  return cachedJson(ctx, `adb-${ap}`, ttl, async () => {
-    const p = n => String(n).padStart(2, "0");
-    const t = d => `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
-    const from = new Date(Date.now() + 9 * 3600e3 - 2 * 3600e3), to = new Date(from.getTime() + 12 * 3600e3 - 60e3);   // 2時間前〜10時間後（12時間まで）
-    const url = `https://aerodatabox.p.rapidapi.com/flights/airports/iata/${ap}/${t(from)}/${t(to)}?withLeg=false&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false`;
-    const r = await fetch(url, {headers: {"X-RapidAPI-Key": ctx.env.ADB_KEY, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com"}});
-    if (r.status === 204) return {departures: [], arrivals: []};
-    if (!r.ok) throw new Error(`AeroDataBox HTTP ${r.status}${r.status === 429 ? "（回数の上限）" : r.status === 403 ? "（プランに登録されていない）" : ""}`);
-    return r.json();
-  });
+  const env = ctx.env, kv = env.ADB_KV;
+  if (!kv) return cachedJson(ctx, `adb-${ap}`, Math.max(120, +env.ADB_TTL || 900), () => adbFetch(env, ap));
+  const cache = caches.default, ck = new Request(`https://cache.local/adb-data-${ap}`);
+  const hit = await cache.match(ck);
+  let stored = hit ? await hit.json() : await kv.get(`adb-data-${ap}`, "json");
+  const per = adbPeriod(env), budget = +env.ADB_BUDGET || 190;   // 200回のうち10回は予備
+  const used = +(await kv.get(`adb-calls-${per.id}`)) || 0, left = budget - used, now = Date.now();
+  // 残りの回数を、残りの時間に均等に配る（最短15分）
+  const interval = left > 0 ? Math.max(15 * 60e3, (per.end - now) / (left / ADB_AIRPORTS)) : Infinity;
+  const age = stored ? now - stored.at : Infinity;
+  if (stored && (age < interval || left <= 0)) return {...stored.raw, _at: stored.at, _next: stored.at + interval, _left: left};
+  if (left <= 0) throw new Error("今月の AeroDataBox の回数を使い切りました（" + per.id + " から1か月）");
+  const raw = await adbFetch(env, ap);
+  await kv.put(`adb-calls-${per.id}`, String(used + 1), {expirationTtl: 40 * 86400});
+  stored = {at: now, raw};
+  await kv.put(`adb-data-${ap}`, JSON.stringify(stored));
+  ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(stored), {headers: {"Cache-Control": `max-age=${Math.round(Math.min(interval, 6 * 3600e3) / 1000)}`}})));
+  return {...raw, _at: now, _next: now + interval, _left: left - 1};
 }
 async function aerodatabox(ctx, ap, dir) {
   const arr = dir === "arr";
-  // 画面は出発と到着を同時に読みに来るので、到着は少し待ってから出発側が入れたキャッシュを使う（回数を2倍にしない）
+  // 画面は出発と到着を同時に読みに来るので、到着は少し待ってから出発側が入れたデータを使う（回数を2倍にしない）
   if (arr) await new Promise(r => setTimeout(r, 2500));
   const raw = await adbRaw(ctx, ap), now = jstNow();
   const S = arr ? "Arrival" : "Departure", s = arr ? "arrival" : "departure";
+  // 共同運航便の行には空港コードがなく名前だけのことがあるので、名前→コードの表を作る
+  const nameMap = {};
+  for (const f of [...(raw.departures || []), ...(raw.arrivals || [])]) {
+    const a = (f.movement || {}).airport || {};
+    if (a.name && (a.iata || a.icao)) nameMap[a.name] = a.iata || a.icao;
+  }
+  const farOf = m => { const a = m.airport || {}; return a.iata || a.icao || nameMap[a.name] || ""; };
   const groups = new Map();
   for (const f of (arr ? raw.arrivals : raw.departures) || []) {
-    const m = f.movement || {}, far = (m.airport || {}).iata || (m.airport || {}).icao || "";
+    const m = f.movement || {}, far = farOf(m);
     const sched = adbHm(m.scheduledTime);
     if (!sched) continue;
-    const key = `${adbDate(m.scheduledTime)} ${sched} ${far}`;
+    const key = `${adbDate(m.scheduledTime)} ${sched} ${far || "?" + ((m.airport || {}).name || "")}`;
     const g = groups.get(key) || {op: null, shares: [], first: f};
     if (f.codeshareStatus === "IsCodeshared") g.shares.push(f); else if (!g.op) g.op = f; else g.shares.push(f);
     groups.set(key, g);
   }
+  // 運航便が見つからない共同運航便は、同じ時刻・同じ搭乗口の便にまとめる
+  for (const [key, g] of groups) {
+    if (g.op) continue;
+    const m = g.first.movement || {}, gate = m.gate, t0 = `${adbDate(m.scheduledTime)} ${adbHm(m.scheduledTime)} `;
+    const host = [...groups.entries()].find(([k, h]) => k !== key && h.op && k.startsWith(t0) && gate && (h.op.movement || {}).gate === gate);
+    if (host) { host[1].shares.push(...g.shares); groups.delete(key); }
+  }
   const out = [];
   for (const g of groups.values()) {
-    const f = g.op || g.first, m = f.movement || {}, far = (m.airport || {}).iata || (m.airport || {}).icao || "";
+    const f = g.op || g.first, m = f.movement || {}, far = farOf(m) || (((m.airport || {}).name) ? "N-" + m.airport.name.replace(/[^A-Za-z]/g, "") : "");
     const nums = [f, ...g.shares.filter(x => x !== f)].map(x => String(x.number || "").replace(/\s+/g, "")).filter(Boolean);
     const al = (f.airline || {}).iata || nums[0].slice(0, 2);
     let code = ADB_STATUS[f.status] || "";
@@ -197,7 +240,7 @@ async function aerodatabox(ctx, ap, dir) {
       [`odpt:${s}AirportTerminal`]: `odpt.AirportTerminal:${ap}.Terminal${term}`,
       [`odpt:scheduled${S}Time`]: sched,
       [arr ? "odpt:originAirport" : "odpt:destinationAirport"]: "odpt.Airport:" + far,
-      "x:intl": !!far && !JP.has(far),
+      "x:intl": !!far && !far.startsWith("N-") && !JP.has(far),
     };
     const name = (m.airport || {}).name;
     if (name) rec["x:placeName"] = {en: name};
@@ -209,7 +252,9 @@ async function aerodatabox(ctx, ap, dir) {
     if (m.gate) rec[`odpt:${s}Gate`] = String(m.gate);
     out.push(rec);
   }
-  return {source: "AeroDataBox（全便・約" + Math.round(Math.max(120, +ctx.env.ADB_TTL || 900) / 60) + "分ごと）", list: out};
+  const jt = ms => { const d = new Date(ms + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+  const src = raw._at ? `AeroDataBox（全便・${jt(raw._at)} 時点・次の更新 ${raw._next < 9e15 ? jt(raw._next) + " ごろ" : "なし"}・今月の残り ${raw._left} 回）` : "AeroDataBox（全便）";
+  return {source: src, list: out};
 }
 // ADB_KEY があれば全便、なければ ODPT の JAL・ANA 便。AeroDataBox が失敗したら（回数切れなど）ODPT に戻す
 const kansai = ap => async (ctx, dir) => {
