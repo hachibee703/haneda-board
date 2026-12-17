@@ -83,6 +83,7 @@
   .logo.mk b{color:#111;font-size:.75em;font-weight:900;font-style:italic;font-family:Arial,Helvetica,sans-serif}
   .logo.jal{gap:.12em}
   .logo.jal img{height:78%;width:auto}
+  .logo.jal img.jw{height:46%}   /* 文字も公式の「JAL」の形（鶴丸の中の文字と同じ形）にする */
   .logo.jal b{color:#cc0000;font-size:.78em;font-style:italic;font-weight:900;letter-spacing:-.01em;font-family:Arial,Helvetica,sans-serif}
   .gate{justify-content:center}
   .gate b{font-size:1.25em;font-weight:700;color:#0c1f6a;background:#f2f2f2;border-radius:.12em;padding:0 .3em;min-width:2.2em;text-align:center}
@@ -172,6 +173,8 @@
     background:var(--jbg);color:var(--jtxt)}
   .st-jp #main{padding:.45em .5em 0}
   .st-jp #rows{margin-top:0}
+  .jh .jpg{order:5;margin-left:auto;font-size:1.05em;font-weight:700;white-space:nowrap;opacity:.9}
+  .jh .jpg~*{margin-left:0}
   .jh{display:flex;align-items:center;gap:.7em;background:var(--jhd);color:var(--jhdt);padding:.35em .7em;border-bottom:.16em solid var(--jacc)}
   .jh .ji{width:2.6em;height:2.2em;background:var(--jacc);border-radius:.15em;display:flex;align-items:center;justify-content:center;flex:none}
   .jh .ji svg{width:82%;height:82%}
@@ -865,10 +868,11 @@ function toRows(dir, termFilter) {
 
 
 /* ---------- 天気（Open-Meteo・WMO天気コード） ---------- */
-const WX = {};                 // IATA -> {c: 天気コード, d: 昼=1/夜=0, at: 取得時刻}
-let wxBusy = false, wxLast = 0, wxErr = null;
+// IATA -> {c: 天気コード, d: 昼=1/夜=0, at: 取得時刻}。読み直しのたびに取り直さないよう、ブラウザに保存しておく
+const WX = (() => { try { return JSON.parse(localStorage.getItem("hndBoard.wx") || "{}"); } catch (e) { return {}; } })();
+let wxBusy = false, wxLast = 0, wxErr = null, wxRetryAt = 0;
 async function fetchWeather(force) {
-  if (!cfg.weather || wxBusy) return;
+  if (!cfg.weather || wxBusy || Date.now() < wxRetryAt) return;
   const codes = new Set();
   for (const s of [store.arr, store.dep]) if (s) for (const r of s.list) {
     for (const k of ["odpt:originAirport", "odpt:destinationAirport"]) { const c = tail(r[k]); if (c && COORDS[c]) codes.add(c); }
@@ -882,13 +886,21 @@ async function fetchWeather(force) {
       const part = need.slice(i, i + 50);
       const url = "https://api.open-meteo.com/v1/forecast?latitude=" + part.map(c => COORDS[c][0]).join(",") +
         "&longitude=" + part.map(c => COORDS[c][1]).join(",") + "&current=weather_code,is_day&timezone=auto";
-      const res = await fetch(url, {cache: "no-store"});
+      // 返事が来ないまま止まると、その後ずっと天気を取りに行けなくなるので15秒で打ち切る
+      const res = await fetch(url, {cache: "no-store", signal: AbortSignal.timeout(15000)});
       if (!res.ok) throw new Error("HTTP " + res.status);
       let js = await res.json(); if (!Array.isArray(js)) js = [js];
       js.forEach((o, k) => { if (o && o.current) WX[part[k]] = {c: o.current.weather_code, d: o.current.is_day, at: Date.now()}; });
     }
     wxErr = null;
-  } catch (e) { wxErr = "天気の取得に失敗（" + (e.message || "通信エラー") + "）"; }
+    try { localStorage.setItem("hndBoard.wx", JSON.stringify(WX)); } catch (e) {}
+  } catch (e) {
+    // Open-Meteo は地点の数だけ回数を数えるので、混むと一時的に断られる（429）。
+    // 前に取れた天気が2時間以内ならそのまま表示してエラーは出さず、10分後にもう一度試す
+    const fresh = Object.values(WX).some(w => Date.now() - w.at < 2 * 3600e3);
+    wxErr = fresh ? null : "天気の取得に失敗（" + (e.name === "TimeoutError" ? "応答なし" : e.message || "通信エラー") + "・10分後に再試行）";
+    wxRetryAt = Date.now() + 10 * 60e3;
+  }
   wxBusy = false; render();
 }
 const SVG = (b) => `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
@@ -912,7 +924,8 @@ function wxIcon(code) {
 /* ---------- 描画 ---------- */
 const ICON_ARR = '<svg viewBox="0 0 64 52" fill="#101a4a"><path d="M6 46h52v4H6z"/><path d="M8 10l6-2 12 14 14 4c4 1 9 4 10 7 1 2-2 3-5 2L10 24l-2-12z"/></svg>';
 const ICON_DEP = '<svg viewBox="0 0 64 52" fill="#101a4a"><path d="M6 46h52v4H6z"/><path d="M6 32l5-2 7 5 12-6-14-14 6-2 20 10 10-5c4-2 7-1 7 1s-2 4-6 6L18 40z"/></svg>';
-const LOCAL_LOGOS = {           // 各社公式サイトから取得（白抜きロゴは黒地に載せる）
+const LOCAL_LOGOS = {"9C": {f:"logos/9C.png"}, IJ: {f:"logos/IJ.png"}, VZ: {f:"logos/VZ.svg"}, HX: {f:"logos/HX.png"}, OM: {f:"logos/OM.png"}, HB: {f:"logos/HB.svg"}, AE: {f:"logos/AE.png"}, RV: {f:"logos/RV.svg"}, O3: {f:"logos/O3.svg", dk:1}, MZ: {f:"logos/MZ.gif"}, RC: {f:"logos/RC.svg"}, XJ: {f:"logos/XJ.svg"}, YP: {f:"logos/YP.svg"}, OD: {f:"logos/OD.svg"}, SL: {f:"logos/SL.png"}, BK: {f:"logos/BK.jpg"},
+             // 各社公式サイトから取得（白抜きロゴは黒地に載せる）
   HD: {f: "logos/HD.webp", dk: 1}, "6J": {f: "logos/6J.svg"}, "7G": {f: "logos/7G.svg", dk: 1}, NU: {f: "logos/NU.svg", txt: "JTA"},
   FW: {f: "logos/FW.svg"}, JH: {f: "logos/JH.svg"}, OC: {f: "logos/OC.webp"}, BV: {f: "logos/BV.svg"},
 };
@@ -983,7 +996,7 @@ function logoHtml(num, airline) {
   if (/^#f{3,6}$/i.test(c) || /^#ff[ef]/i.test(c)) c = "#1b2a6b";
   if (slug && pre === "JL") {                 // 案内板と同じ「鶴丸＋JAL」の形にする
     const u = LOGO_CACHE[slug + "/icon"];
-    if (u) return `<span class="logo jal"><img src="${esc(u)}" alt=""><b>JAL</b></span>`;
+    if (u) return `<span class="logo jal"><img src="${esc(u)}" alt=""><img class="jw" src="logos/JL-word.svg" alt="JAL"></span>`;
     loadLogo(pre, slug, "icon");
   } else if (slug) {
     const u = LOGO_CACHE[slug];
@@ -1337,6 +1350,7 @@ function renderJp(term, dir) {
   const pages = paginate(rowsEl, false);
   pageCount = pages.length; if (pageIdx >= pageCount) pageIdx = 0;
   rowsEl.innerHTML = pages[pageIdx].map((i, k) => jpRow(rows[i], th, A, l, k)).join("");
+  if (pageCount > 1) $("head2").querySelector(".jh").insertAdjacentHTML("beforeend", `<div class="jpg">Page ${pageIdx + 1} of ${pageCount}</div>`);
   fitText();
   footer(dir, rows.length);
 }
@@ -1361,7 +1375,7 @@ function footer(dir, n) {
 }
 
 /* ---------- タイマー ---------- */
-let tRefresh, tRotate, tPage, tLang;
+let tRefresh, tRotate, tPage, tLang, viewStart = Date.now();
 async function refresh() {
   const dirs = [...new Set(cfg.views.map(v => v.split("-")[1]))];
   await Promise.all(dirs.map(fetchDir));
@@ -1371,8 +1385,15 @@ async function refresh() {
 function startTimers() {
   [tRefresh, tRotate, tPage, tLang].forEach(clearInterval);
   tRefresh = setInterval(refresh, cfg.refresh * 1000);
-  if (cfg.rotate > 0 && cfg.views.length > 1) tRotate = setInterval(() => { viewIdx = (viewIdx + 1) % cfg.views.length; pageIdx = 0; render(); }, cfg.rotate * 1000);
-  tPage = setInterval(() => { if (pageCount > 1) { pageIdx = (pageIdx + 1) % pageCount; render(); } }, cfg.page * 1000);
+  // ページ送り。画面の自動切替は「最後のページまで見せて、かつ設定の秒数がたってから」次の画面へ
+  viewStart = Date.now();
+  tPage = setInterval(() => {
+    if (pageIdx + 1 < pageCount) { pageIdx++; render(); return; }
+    if (cfg.rotate > 0 && cfg.views.length > 1 && Date.now() - viewStart >= cfg.rotate * 1000 - 500) {
+      viewIdx = (viewIdx + 1) % cfg.views.length; pageIdx = 0; viewStart = Date.now(); render(); return;
+    }
+    if (pageCount > 1) { pageIdx = 0; render(); }
+  }, cfg.page * 1000);
   setInterval(() => fetchWeather(), 10 * 60e3);
   tLang = setInterval(() => { langIdx++; if (["auto", "cycle"].includes(cfg.lang)) render(); }, cfg.langsec * 1000);
 }
