@@ -153,7 +153,13 @@ async function odptAirline(ctx, ap, dir) {
 const ADB_STATUS = {CheckIn: "CheckIn", Boarding: "NowBoarding", GateClosed: "BoardingComplete", Departed: "Departed",
   Delayed: "Delayed", Arrived: "Arrived", Canceled: "Cancelled", CanceledUncertain: "Cancelled"};
 const ITM_NORTH = new Set(["JL", "MZ", "NU", "JH"]);   // 伊丹の北ターミナル（JAL 側）。それ以外は南（ANA 側）
-const ADB_AIRPORTS = 2;                                 // 回数を分け合う空港の数（関西・伊丹）
+// 取りに行く時間帯（日本時間・分）。伊丹は 21 時〜翌 7 時は発着がない。関西も深夜はわずかで、
+// 1回の取得で12時間先まで来るので、深夜1時〜5時半は取りに行かない。止めた時間の分の回数は昼の更新に回す
+const ADB_ACTIVE = {ITM: [6 * 60 + 30, 21 * 60 + 30], KIX: [5 * 60 + 30, 25 * 60]};
+const dayMin = ms => { const d = new Date(ms + 9 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+function isActive(ap, ms) { const [a, b] = ADB_ACTIVE[ap], m = dayMin(ms); return (m >= a && m < b) || (b > 1440 && m < b - 1440); }
+// from〜to のうち、取りに行く時間帯の長さ（ミリ秒）。1分刻みでは重いので15分刻みで数える
+function activeMs(ap, from, to) { let s = 0; for (let x = from; x < to; x += 15 * 60e3) if (isActive(ap, x)) s += Math.min(15 * 60e3, to - x); return s; }
 const adbHm = t => { const s = (t && t.local) || ""; return s.length >= 16 ? s.slice(11, 16) : ""; };
 const adbDate = t => { const s = (t && t.local) || ""; return s.slice(0, 10); };
 // RapidAPI の回数は登録した日（既定 17 日）を境に毎月戻る。今の期間の始まりと終わり（JST）
@@ -182,18 +188,25 @@ async function adbRaw(ctx, ap) {
   const hit = await cache.match(ck);
   let stored = hit ? await hit.json() : await kv.get(`adb-data-${ap}`, "json");
   const per = adbPeriod(env), budget = +env.ADB_BUDGET || 190;   // 200回のうち10回は予備
-  const used = +(await kv.get(`adb-calls-${per.id}`)) || 0, left = budget - used, now = Date.now();
-  // 残りの回数を、残りの時間に均等に配る（最短15分）
-  const interval = left > 0 ? Math.max(15 * 60e3, (per.end - now) / (left / ADB_AIRPORTS)) : Infinity;
+  // 回数は、取りに行く時間の長さに合わせて空港ごとに分ける（伊丹は短いので少なめ）
+  const len = a => activeMs(a, per.start, per.end), share = len(ap) / Object.keys(ADB_ACTIVE).reduce((s, a) => s + len(a), 0);
+  const used = +(await kv.get(`adb-calls-${per.id}`)) || 0, usedAp = +(await kv.get(`adb-calls-${per.id}-${ap}`)) || 0;
+  const left = Math.min(budget - used, Math.floor(budget * share) - usedAp), now = Date.now();
+  // 残りの回数を、残りの「取りに行く時間」に均等に配る（最短15分）
+  const interval = left > 0 ? Math.max(15 * 60e3, activeMs(ap, now, per.end) / left) : Infinity;
   const age = stored ? now - stored.at : Infinity;
-  if (stored && (age < interval || left <= 0)) return {...stored.raw, _at: stored.at, _next: stored.at + interval, _left: left};
+  // 次の更新予定（取りに行かない時間帯にかかったら、その終わりまで延ばす）
+  let next = stored ? stored.at + interval : now; while (next < per.end && !isActive(ap, next)) next += 15 * 60e3;
+  if (stored && (age < interval || left <= 0 || !isActive(ap, now))) return {...stored.raw, _at: stored.at, _next: left > 0 ? next : Infinity, _left: left};
   if (left <= 0) throw new Error("今月の AeroDataBox の回数を使い切りました（" + per.id + " から1か月）");
   const raw = await adbFetch(env, ap);
   await kv.put(`adb-calls-${per.id}`, String(used + 1), {expirationTtl: 40 * 86400});
+  await kv.put(`adb-calls-${per.id}-${ap}`, String(usedAp + 1), {expirationTtl: 40 * 86400});
   stored = {at: now, raw};
   await kv.put(`adb-data-${ap}`, JSON.stringify(stored));
   ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(stored), {headers: {"Cache-Control": `max-age=${Math.round(Math.min(interval, 6 * 3600e3) / 1000)}`}})));
-  return {...raw, _at: now, _next: now + interval, _left: left - 1};
+  let nx = now + interval; while (nx < per.end && !isActive(ap, nx)) nx += 15 * 60e3;
+  return {...raw, _at: now, _next: nx, _left: left - 1};
 }
 async function aerodatabox(ctx, ap, dir) {
   const arr = dir === "arr";
