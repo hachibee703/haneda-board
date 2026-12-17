@@ -42,6 +42,8 @@
   #head{flex:none}
   #head>div{background:var(--head);display:flex;flex-direction:column;justify-content:flex-end;padding:.35em .6em .25em}
   #head .ttl{display:flex;align-items:center;gap:.7em;padding:.2em 0 .35em}
+  #pgno{text-align:right;font-size:1.05em;font-weight:700;white-space:nowrap;padding:.3em .4em 0}
+  .ch .pgno{margin-left:auto;align-self:center;font-size:.75em;font-weight:700;white-space:nowrap;padding-left:.6em}
   #icon{width:2.7em;height:2.3em;background:var(--lime);border-radius:.15em;display:flex;align-items:center;justify-content:center;flex:none}
   #icon svg{width:82%;height:82%}
   #title{font-size:2.3em;font-weight:700;letter-spacing:.35em;white-space:nowrap;line-height:1}
@@ -329,7 +331,7 @@
       <div class="ttl"><div id="icon"></div><div id="title"></div><div id="title2"></div><div id="term"></div></div>
       <div class="lab" id="labL"></div>
     </div>
-    <div><div class="lab" id="labF"></div></div>
+    <div style="display:flex;flex-direction:column;justify-content:space-between"><div id="pgno"></div><div class="lab" id="labF"></div></div>
     <div id="hGate" style="display:none"><div class="lab" id="labG"></div></div>
     <div><div id="clock" data-clk>--:--</div><div class="lab" id="labR"></div></div>
   </div>
@@ -1091,7 +1093,7 @@ function renderBoard() {
   $("icon").innerHTML = A ? ICON_ARR : ICON_DEP;
   $("title").textContent = T[dir].ja;
   $("title2").innerHTML = l ? `<span class="${LCLS(l)}">${esc(T[dir][l])}</span>` : "";
-  $("term").textContent = TERM_JA(term);
+  $("term").textContent = TERM_JA(term); $("pgno").textContent = "";
   $("labL").innerHTML = `<div>${lab("sched", l)}</div><div>${lab("chg", l)}</div><div>${lab(A ? "from" : "to", l)}</div>`;
   $("labF").innerHTML = `<div style="padding-left:.2em">${lab("fl", l)}</div>`;
   $("labG").innerHTML = `<div>${lab("gate", l)}</div>`;
@@ -1112,6 +1114,7 @@ function renderBoard() {
   const pages = paginate(rowsEl, true);
   pageCount = pages.length; if (pageIdx >= pageCount) pageIdx = 0;
   rowsEl.innerHTML = pages[pageIdx].map(i => rowHtml(rows[i], l, A)).join("");
+  $("pgno").textContent = pageCount > 1 ? `Page ${pageIdx + 1} of ${pageCount}` : "";
   footer(dir, rows.length);
 }
 
@@ -1185,6 +1188,8 @@ function renderDom(st, term, dir) {
   const pages = paginate(rowsEl, false);
   pageCount = pages.length; if (pageIdx >= pageCount) pageIdx = 0;
   rowsEl.innerHTML = pages[pageIdx].map(i => rh(rows[i])).join("");
+  const ttl = $("head2").querySelector(".ch .ttl");
+  if (st === "classic" && pageCount > 1 && ttl) ttl.insertAdjacentHTML("beforeend", `<div class="pgno">Page ${pageIdx + 1} of ${pageCount}</div>`);
   if (st === "modern" && pageCount > 1) $("head2").insertAdjacentHTML("afterbegin", `<div style="text-align:right;font-size:.85em;font-weight:700;padding:.1em .4em">Page ${pageIdx + 1} of ${pageCount}</div>`);
   footer(dir, base.length);
 }
