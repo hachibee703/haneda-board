@@ -1442,7 +1442,24 @@ function annVoice(lang) {
     + (lang === "ja" ? (/Nanami|Kyoko|O-ren|Google 日本語/.test(v.name) ? 20 : 0) + (/Ichiro|Keita|Otoya|Hattori/.test(v.name) ? -10 : 0)
                      : (/en-US/i.test(v.lang) ? 10 : 0) + (/Jenny|Aria|Ava|Samantha|Google US/.test(v.name) ? 20 : 0) + (/Guy|Daniel|Fred|Alex/.test(v.name) ? -5 : 0));
   return vs.sort((a, b) => score(b) - score(a))[0] || null;
-}function annSay(text, lang) {
+}// まずサーバーの音声合成（/api/tts、Azure のアナウンサーのような声。どの端末でも同じ声）を使い、
+// 鍵が未設定・失敗のときだけ端末の声（annSayLocal）にする
+let annCloud = null;   // null=まだ試していない / true=使える / false=使えない（このページを開いている間は端末の声）
+async function annSay(text, lang) {
+  if (!text) return;
+  if (annCloud !== false && annCtx) {
+    try {
+      const r = await fetch(`api/tts?lang=${lang}&text=${encodeURIComponent(text)}`);
+      if (!r.ok) { if (r.status === 503 || r.status === 404) annCloud = false; throw new Error("HTTP " + r.status); }
+      const buf = await annCtx.decodeAudioData(await r.arrayBuffer());
+      annCloud = true;
+      await new Promise(res => { const s = annCtx.createBufferSource(); s.buffer = buf; s.connect(annCtx.destination); s.onended = res; s.start(); setTimeout(res, buf.duration * 1000 + 2000); });
+      return;
+    } catch (e) { if (annCloud === true) return; }   // 一度使えたなら、一時的な失敗で端末の声に切り替えない（その回は飛ばす）
+  }
+  return annSayLocal(text, lang);
+}
+function annSayLocal(text, lang) {
   return new Promise(res => {
     if (!text) return res();
     if (lang !== "ja" && !annVoice(lang)) return res();   // 英語の声が無い端末では英語は流さない
