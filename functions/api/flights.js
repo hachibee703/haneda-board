@@ -162,12 +162,15 @@ async function adbRaw(ctx, ap) {
     const url = `https://aerodatabox.p.rapidapi.com/flights/airports/iata/${ap}/${t(from)}/${t(to)}?withLeg=false&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false`;
     const r = await fetch(url, {headers: {"X-RapidAPI-Key": ctx.env.ADB_KEY, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com"}});
     if (r.status === 204) return {departures: [], arrivals: []};
-    if (!r.ok) throw new Error(`AeroDataBox HTTP ${r.status}${r.status === 429 ? "（今月の回数を使い切った可能性）" : ""}`);
+    if (!r.ok) throw new Error(`AeroDataBox HTTP ${r.status}${r.status === 429 ? "（回数の上限）" : r.status === 403 ? "（プランに登録されていない）" : ""}`);
     return r.json();
   });
 }
 async function aerodatabox(ctx, ap, dir) {
-  const arr = dir === "arr", raw = await adbRaw(ctx, ap), now = jstNow();
+  const arr = dir === "arr";
+  // 画面は出発と到着を同時に読みに来るので、到着は少し待ってから出発側が入れたキャッシュを使う（回数を2倍にしない）
+  if (arr) await new Promise(r => setTimeout(r, 2500));
+  const raw = await adbRaw(ctx, ap), now = jstNow();
   const S = arr ? "Arrival" : "Departure", s = arr ? "arrival" : "departure";
   const groups = new Map();
   for (const f of (arr ? raw.arrivals : raw.departures) || []) {
