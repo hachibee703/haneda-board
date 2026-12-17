@@ -1523,7 +1523,7 @@ const JA_READ = {
   KLMオランダ航空: "ケーエルエムオランダこうくう", "アリタリア-イタリア航空": "アリタリア・イタリアこうくう", 春秋航空日本: "しゅんじゅうこうくうにっぽん",
   // 言葉
   // 言葉: 「行き」は空港の放送では「ゆき」。ほかの言葉は漢字のほうが抑揚が自然なので、そのまま
-  行き: "ゆき",
+  行き: "ゆき", テロや: "てろや",   // 「テロや」は「ペロや」のように聞こえた（音声認識で2回とも）。ひらがなだと正しく聞こえる
 };
 let JA_READ_RE = null;
 function annReadJa(text) {
@@ -1770,7 +1770,7 @@ const ANN_GENERAL = {
     en: "Welcome to Haneda Airport. Passengers connecting to international flights, please follow the signs for International Transfers. Passengers connecting to domestic flights, please proceed through immigration and customs, then visit the domestic transfer desk.",
     zh: "欢迎抵达羽田机场。需要转乘国际航班的旅客，请按照国际线转机指示牌前进。需要转乘日本国内航班的旅客，请在办理完入境审查和海关检查后，前往国内线转机柜台。",
     ko: "하네다 공항에 도착하신 승객 여러분께 안내 말씀드립니다. 국제선으로 환승하시는 승객께서는 국제선 환승 표지판을 따라 이동해 주시기 바랍니다. 국내선으로 환승하시는 승객께서는 입국 심사와 세관 검사를 마치신 후 국내선 환승 카운터로 와 주시기 바랍니다."},
-  customs: {ja: "ご到着のお客様に、お知らせいたします。税関検査場では、携帯品、別送品申告書、または、ビジットジャパンウェブの、二次元コードを、ご提示ください。なお、電子申告端末を、ご利用のお客様は、パスポートと、二次元コードを、お手元に、ご用意ください。",
+  customs: {ja: "ご到着のお客様に、お知らせいたします。税関検査場では、携帯品・別送品申告書、または、ビジットジャパンウェブの、二次元コードを、ご提示ください。なお、電子申告端末を、ご利用のお客様は、パスポートと、二次元コードを、お手元に、ご用意ください。",
     en: "Arriving passengers, please present your Customs Declaration Form, or your QR code from Visit Japan Web, at the customs inspection area. If you are using the electronic customs declaration gates, please have your passport and QR code ready.",
     zh: "各位到达旅客请注意。在海关检查处，请出示您的携带有物品及分离运输行李申报单，或 Visit Japan Web 的二维码。使用电子申报终端的旅客，请提前准备好您的护照和二维码。",
     ko: "도착하신 승객 여러분께 알려드립니다. 세관 검사장에서는 휴대품 및 별송품 신고서 또는 비짓 재팬 웹의 QR 코드를 제시해 주시기 바랍니다. 전자신고 단말기를 이용하시는 승객께서는 여권과 QR 코드를 미리 준비해 주시기 바랍니다."},
@@ -1878,7 +1878,7 @@ setInterval(() => { if (gvOn()) renderGate(); }, 1000);   // 日英の切替（6
 /* ---------- 新しい版の確認 ----------
    案内板は開きっぱなしで使うので、直した内容が届かない。10 分ごとに版を調べ、新しければ読み込み直す。
    放送を流す設定のときは、読み込み直すと音の許可（タップ）が消えるので、自動では直さず「タップで更新」を出す */
-const BUILD = "2026-12-17f";
+const BUILD = "2026-12-17g";
 setInterval(async () => {
   try {
     const h = await fetch(location.pathname + "?build=" + Date.now(), {cache: "no-store"}).then(r => r.text());
