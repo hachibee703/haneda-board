@@ -451,12 +451,12 @@ const AP = {
     T2I: {ja: "第2ターミナル 国際線", en: "Terminal 2 International", t: "2", intl: true}, T2D: {ja: "第2ターミナル 国内線", en: "Terminal 2 Domestic", t: "2", intl: false},
     T3I: {ja: "第3ターミナル 国際線", en: "Terminal 3 International", t: "3", intl: true}, T3D: {ja: "第3ターミナル 国内線", en: "Terminal 3 Domestic", t: "3", intl: false}},
     theme: "nrt"},
-  KIX: {ja: "関西国際空港", en: "Kansai International Airport", short: "関西", src: "ODPT・JAL/ANA グループ便のみ", terms: {
+  KIX: {ja: "関西国際空港", en: "Kansai International Airport", short: "関西", src: "AeroDataBox または ODPT", terms: {
     ALL: {ja: "全ターミナル", en: "All Terminals"},
     T1I: {ja: "第1ターミナル 国際線", en: "Terminal 1 International", t: "1", intl: true}, T1D: {ja: "第1ターミナル 国内線", en: "Terminal 1 Domestic", t: "1", intl: false},
     T2I: {ja: "第2ターミナル 国際線", en: "Terminal 2 International", t: "2", intl: true}, T2D: {ja: "第2ターミナル 国内線", en: "Terminal 2 Domestic", t: "2", intl: false}},
     theme: "kix"},
-  ITM: {ja: "大阪国際空港（伊丹）", en: "Osaka International Airport (Itami)", short: "伊丹", src: "ODPT・JAL/ANA グループ便のみ", terms: {
+  ITM: {ja: "大阪国際空港（伊丹）", en: "Osaka International Airport (Itami)", short: "伊丹", src: "AeroDataBox または ODPT", terms: {
     ALL: {ja: "全ターミナル", en: "All Terminals"}, N: {ja: "北ターミナル", en: "North Terminal", t: "1"}, S: {ja: "南ターミナル", en: "South Terminal", t: "2"}},
     theme: "itm"},
   NGO: {ja: "中部国際空港 セントレア", en: "Chubu Centrair International Airport", short: "中部", src: "centrair.jp", terms: {
@@ -680,7 +680,7 @@ async function fetchDir(dir) {
       if (res.status === 401) { location.href = "/login"; return; }
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !Array.isArray(j.list)) { lastError[dir] = `${AP[apNow()].src}: ${j.error || "HTTP " + res.status}`; return; }
-      store[dir] = {list: j.list, fetchedAt: Date.now(), host: AP[apNow()].src, local: true, dataDate: j.fetchedAt, ops: []};
+      store[dir] = {list: j.list, fetchedAt: Date.now(), host: j.source || AP[apNow()].src, local: true, dataDate: j.fetchedAt, ops: []};
       lastError[dir] = null; partialNote[dir] = "";
     } catch (e) { lastError[dir] = e.name === "AbortError" ? "タイムアウト" : "通信エラー"; }
     return;
@@ -1333,7 +1333,7 @@ function footer(dir, n) {
   if (!cfg.demo && s && partialNote[dir]) parts.push(`<span class="err">一部取得失敗: ${esc(partialNote[dir])}</span>`);
   if (lastError[dir] && s) parts.push(`<span class="err">更新失敗: ${esc(lastError[dir])}（前回のデータを表示中）</span>`);
   if (cfg.weather && wxErr) parts.push(`<span class="err">${esc(wxErr)}</span>`);
-  if (apNow() !== "HND") parts.push(`出典: ${/ODPT/.test(AP[apNow()].src) ? esc(AP[apNow()].src) : esc(AP[apNow()].ja) + " 公式サイト（" + esc(AP[apNow()].src) + "・私的使用）"}` + (cfg.weather ? "／天気: Open-Meteo.com" : "") + "／非公式表示");
+  if (apNow() !== "HND") parts.push(`出典: ${/ODPT|AeroDataBox/.test(AP[apNow()].src) ? esc((store[dir] && store[dir].host) || AP[apNow()].src) : esc(AP[apNow()].ja) + " 公式サイト（" + esc(AP[apNow()].src) + "・私的使用）"}` + (cfg.weather ? "／天気: Open-Meteo.com" : "") + "／非公式表示");
   else parts.push("出典: ODPT（公共交通オープンデータセンター）" +(cfg.weather ? "／天気: Open-Meteo.com" : "") + (cfg.hndLogo ? "／ロゴ: 羽田空港公式サイト" : "") + (cfg.logoCdn ? "／ロゴ: Soaring Symbols・各社公式サイト" : "") + "／非公式表示");
   const last = parts.pop();   // 出典は幅が足りなければ末尾を「…」で省略（他の項目と重ならないように）
   $("foot").innerHTML = [...parts.map(p => `<span>${p}</span>`), `<span class="src">${last}</span>`].join("<span>｜</span>");
