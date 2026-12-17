@@ -1512,7 +1512,7 @@ function annText(r, kind) {
   const alJa = AL_SAY[pre] || (AIRLINES[IATA2ICAO[pre]] || AIRLINES[r.airline] || [])[0] || pre;
   const alEn = (typeof AL_EN !== "undefined" && AL_EN[pre]) || pre;
   const ap = AIRPORTS[r.place] || [r.place || "", r.place || ""];
-  const pj = String(ap[0]).replace(/[\s　]/g, ""), pe = String(ap[1] || "").replace(/\(.*?\)|（.*?）/g, "").trim();
+  const pj = String(ap[0]).replace(/\(.*?\)|（.*?）/g, "").replace(/[\s　]/g, ""), pe = String(ap[1] || "").replace(/\(.*?\)|（.*?）/g, "").trim();
   const head = `${alJa}、${no}便、${pj}行きをご利用のお客様にご案内いたします。`;
   const enHead = `Ladies and gentlemen, ${alEn} flight ${noEn} to ${pe}`;
   const gEn = r.gate ? String(r.gate) : "", g = gEn ? kanaGate(gEn) : "";
