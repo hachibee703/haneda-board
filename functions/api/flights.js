@@ -122,7 +122,7 @@ const JP = new Set(("HND NRT KIX ITM UKB NGO NKM CTS OKD AKJ MMB KUH OBO HKD WKJ
 const NAME_TERM = {ITM: op => op === "JAL" ? "1" : "2", KIX: () => "1"};
 async function odptAirline(ctx, ap, dir) {
   const key = ctx.env.ODPT_KEY1;
-  if (!key) throw new Error("この空港の公式サイトは自動での取得を断っています。Cloudflare に ODPT_KEY1（ODPT のトークン）を入れると、JAL・ANA グループの便を表示できます");
+  if (!key) throw new Error("この空港の公式サイトは自動での取得を断っています。Cloudflare に ADB_KEY（AeroDataBox の鍵）を入れると全便を、ODPT_KEY1（ODPT のトークン）を入れると JAL・ANA グループの便を表示できます");
   const arr = dir === "arr", type = arr ? "FlightInformationArrival" : "FlightInformationDeparture";
   const here = `odpt.Airport:${ap}`, mine = arr ? "odpt:arrivalAirport" : "odpt:departureAirport";
   const other = arr ? "odpt:originAirport" : "odpt:destinationAirport", s = arr ? "arrival" : "departure", out = [];
@@ -144,11 +144,86 @@ async function odptAirline(ctx, ap, dir) {
   return {source: "ODPT（JAL・ANA の運航情報）", list: out};
 }
 
+/* ===================== 関西・伊丹（AeroDataBox で全便） =====================
+   Cloudflare に ADB_KEY（RapidAPI の AeroDataBox の鍵）があれば、全航空会社の便をここから取る。
+   1回の問い合わせ（2ユニット）で出発・到着の両方が来るので、空港ごとに1回だけ問い合わせて ADB_TTL 秒（既定 900 秒）使い回す。
+   問い合わせは誰かが画面を見ている間だけ起きる。 */
+const ADB_STATUS = {CheckIn: "CheckIn", Boarding: "NowBoarding", GateClosed: "BoardingComplete", Departed: "Departed",
+  Delayed: "Delayed", Arrived: "Arrived", Canceled: "Cancelled", CanceledUncertain: "Cancelled"};
+const ITM_NORTH = new Set(["JL", "MZ", "NU", "JH"]);   // 伊丹の北ターミナル（JAL 側）。それ以外は南（ANA 側）
+const adbHm = t => { const s = (t && t.local) || ""; return s.length >= 16 ? s.slice(11, 16) : ""; };
+const adbDate = t => { const s = (t && t.local) || ""; return s.slice(0, 10); };
+async function adbRaw(ctx, ap) {
+  const ttl = Math.max(120, +ctx.env.ADB_TTL || 900);
+  return cachedJson(ctx, `adb-${ap}`, ttl, async () => {
+    const p = n => String(n).padStart(2, "0");
+    const t = d => `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+    const from = new Date(Date.now() + 9 * 3600e3 - 2 * 3600e3), to = new Date(from.getTime() + 12 * 3600e3 - 60e3);   // 2時間前〜10時間後（12時間まで）
+    const url = `https://aerodatabox.p.rapidapi.com/flights/airports/iata/${ap}/${t(from)}/${t(to)}?withLeg=false&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false`;
+    const r = await fetch(url, {headers: {"X-RapidAPI-Key": ctx.env.ADB_KEY, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com"}});
+    if (r.status === 204) return {departures: [], arrivals: []};
+    if (!r.ok) throw new Error(`AeroDataBox HTTP ${r.status}${r.status === 429 ? "（今月の回数を使い切った可能性）" : ""}`);
+    return r.json();
+  });
+}
+async function aerodatabox(ctx, ap, dir) {
+  const arr = dir === "arr", raw = await adbRaw(ctx, ap), now = jstNow();
+  const S = arr ? "Arrival" : "Departure", s = arr ? "arrival" : "departure";
+  const groups = new Map();
+  for (const f of (arr ? raw.arrivals : raw.departures) || []) {
+    const m = f.movement || {}, far = (m.airport || {}).iata || (m.airport || {}).icao || "";
+    const sched = adbHm(m.scheduledTime);
+    if (!sched) continue;
+    const key = `${adbDate(m.scheduledTime)} ${sched} ${far}`;
+    const g = groups.get(key) || {op: null, shares: [], first: f};
+    if (f.codeshareStatus === "IsCodeshared") g.shares.push(f); else if (!g.op) g.op = f; else g.shares.push(f);
+    groups.set(key, g);
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    const f = g.op || g.first, m = f.movement || {}, far = (m.airport || {}).iata || (m.airport || {}).icao || "";
+    const nums = [f, ...g.shares.filter(x => x !== f)].map(x => String(x.number || "").replace(/\s+/g, "")).filter(Boolean);
+    const al = (f.airline || {}).iata || nums[0].slice(0, 2);
+    let code = ADB_STATUS[f.status] || "";
+    if (f.status === "EnRoute" && !arr) code = "Departed";
+    const sched = adbHm(m.scheduledTime), rev = adbHm(m.revisedTime) || adbHm(m.predictedTime), rwy = adbHm(m.runwayTime);
+    const term = ap === "ITM" ? (ITM_NORTH.has(al) ? "1" : "2") : (String(m.terminal || "1").replace(/\D/g, "") || "1");
+    const rec = {
+      "@type": `odpt:FlightInformation${S}`, "owl:sameAs": `ADB.${ap}.${S}.${adbDate(m.scheduledTime)}.${nums[0]}`, "dc:date": now.iso,
+      "odpt:operator": "odpt.Operator:ADB", "odpt:airline": "odpt.Operator:" + al, "odpt:flightNumber": nums,
+      [`odpt:${s}AirportTerminal`]: `odpt.AirportTerminal:${ap}.Terminal${term}`,
+      [`odpt:scheduled${S}Time`]: sched,
+      [arr ? "odpt:originAirport" : "odpt:destinationAirport"]: "odpt.Airport:" + far,
+      "x:intl": !!far && !JP.has(far),
+    };
+    const name = (m.airport || {}).name;
+    if (name) rec["x:placeName"] = {en: name};
+    const done = ["Departed", "Arrived"].includes(code);
+    if (done && (rwy || rev)) rec[`odpt:actual${S}Time`] = rev || rwy;
+    else if (rev && rev !== sched) { rec[`odpt:estimated${S}Time`] = rev; if (!code) code = "NewTime"; }
+    if (f.status === "Diverted") rec["odpt:flightInformationText"] = {ja: "目的地変更", en: "Diverted"};
+    if (code) rec["odpt:flightStatus"] = "odpt.FlightStatus:" + code;
+    if (m.gate) rec[`odpt:${s}Gate`] = String(m.gate);
+    out.push(rec);
+  }
+  return {source: "AeroDataBox（全便・約" + Math.round(Math.max(120, +ctx.env.ADB_TTL || 900) / 60) + "分ごと）", list: out};
+}
+// ADB_KEY があれば全便、なければ ODPT の JAL・ANA 便。AeroDataBox が失敗したら（回数切れなど）ODPT に戻す
+const kansai = ap => async (ctx, dir) => {
+  if (!ctx.env.ADB_KEY) return odptAirline(ctx, ap, dir);
+  try { return await aerodatabox(ctx, ap, dir); }
+  catch (e) {
+    if (!ctx.env.ODPT_KEY1) throw e;
+    const r = await odptAirline(ctx, ap, dir);
+    return {...r, source: r.source + "（AeroDataBox 失敗: " + String(e.message || e) + "）"};
+  }
+};
+
 /* ===================== 入口 ===================== */
 const AIRPORTS = {HND: haneda};
 for (const ap of Object.keys(SOURCES)) AIRPORTS[ap] = other(ap);
-AIRPORTS.KIX = (ctx, dir) => odptAirline(ctx, "KIX", dir);
-AIRPORTS.ITM = (ctx, dir) => odptAirline(ctx, "ITM", dir);
+AIRPORTS.KIX = kansai("KIX");
+AIRPORTS.ITM = kansai("ITM");
 
 export async function onRequestGet(ctx) {
   const u = new URL(ctx.request.url);
