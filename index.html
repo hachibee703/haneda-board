@@ -442,6 +442,7 @@
       <option value="hd">七海・高品質版（おすすめ）</option><option value="cs">七海・接客の話し方</option><option value="nanami">七海・ふつう（前の声）</option>
       <option value="aoi">葵</option><option value="mayu">真夕</option><option value="shiori">栞</option></select>
       <button type="button" id="s_annvtry">試聴</button></label>
+    <label>読み方の直し（1行に「表記=読み」。例: 女満別=めまんべつ）<br><textarea id="s_annfix" rows="3" style="width:100%" placeholder="女満別=めまんべつ"></textarea></label>
     <label><input type="checkbox" id="s_annzk"> 国際線は中国語・韓国語でも案内する</label>
     <label><input type="checkbox" id="s_annen"> 放送のあとに英語でも案内する <button type="button" id="s_anntest">テスト放送</button></label>
     <div class="note">ブラウザの決まりで、ページを開いたあと一度画面をタップするまで音は出ません。放送は表示している画面の便だけです（到着便は到着の画面を入れたとき）。</div>
@@ -551,7 +552,7 @@ let VIEWS = viewsFor("HND");
 const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
 const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, announce: false, annEn: true, annZhKo: true, annVoice: "hd", annKinds: {}, gate: "", local: false, airport: "HND", viewsBy: {}, styleBy: {}};
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, announce: false, annEn: true, annZhKo: true, annVoice: "hd", annReadFix: "", annKinds: {}, gate: "", local: false, airport: "HND", viewsBy: {}, styleBy: {}};
 // 羽田空港公式サイトの案内板用ロゴ（画像はリポジトリに置かず、閲覧時に各自のブラウザが公式サイトから直接読み込む）
 const HND_TILE = "https://tokyo-haneda.com/site_resource/flight/img/logo/";
 const HND_TILES = {"6J":"SNJ","NH":"ANA","BC":"SKY","JL":"JAL","7G":"SFJ","HD":"ADO","EK":"UAE","AC":"ACA","TG":"THA","UA":"UAL","PG":"BKP","UL":"ALK","AA":"AAL","AS":"ASA","KC":"KZR","6E":"IGO","QF":"QFA","QR":"QTR","LA":"LAN","SQ":"SIA","LH":"DLH","TK":"THY","OZ":"AAR","KE":"KAL","BA":"BAW","MM":"APJ","AF":"AFR","UO":"HKE","CX":"CPA","GS":"GCR","TR":"TGW","PR":"PAL","VJ":"VJC","IT":"TTW","CI":"CAL","AY":"FIN","AI":"AIC","VA":"VOZ","MU":"CES","FM":"CSH","CA":"CCA","CZ":"CSN","NZ":"ANZ","SC":"CDG","BR":"EVA","SK":"SAS","FJ":"FJI","LY":"ELY","MH":"MAS","GA":"GIA","ET":"ETH","AZ":"ITY","DL":"DAL","VN":"HVN","HO":"DKH","KL":"KLM","D7":"XAX"};
@@ -631,7 +632,7 @@ function normView(v, ap = "HND") {
 function saveCfg(c) {
   try {
     localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views, rotate: c.rotate,
-      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, foot: c.foot, announce: c.announce, annEn: c.annEn, annZhKo: c.annZhKo, annVoice: c.annVoice, annKinds: c.annKinds || {}, gate: c.gate || "", local: c.local,
+      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, foot: c.foot, announce: c.announce, annEn: c.annEn, annZhKo: c.annZhKo, annVoice: c.annVoice, annReadFix: c.annReadFix, annKinds: c.annKinds || {}, gate: c.gate || "", local: c.local,
       airport: c.airport, viewsBy: {...(c.viewsBy || {}), [c.airport]: c.views}, styleBy: {...(c.styleBy || {}), [c.airport]: c.style}}));
   } catch (e) {}
 }
@@ -1503,6 +1504,48 @@ function annVoice(lang) {
   return vs.sort((a, b) => score(b) - score(a))[0] || null;
 }// まずサーバーの音声合成（/api/tts、Azure のアナウンサーのような声。どの端末でも同じ声）を使い、
 // 鍵が未設定・失敗のときだけ端末の声（annSayLocal）にする
+// 日本語の読み方の辞書。音声合成が読み違えやすい地名・会社名・言葉を、読みで渡す（本人の希望「読み方を徹底」12/17）
+// 中国の地名は日本の空港の放送で使う読み（上海＝シャンハイ、広州＝こうしゅう など）
+const JA_READ = {
+  // 国内の地名
+  旭川: "あさひかわ", 壱岐: "いき", 隠岐: "おき", 奄美: "あまみ", 奥尻: "おくしり", 沖永良部: "おきのえらぶ", 屋久島: "やくしま", 下地島: "しもじしま",
+  花巻: "はなまき", 岩国: "いわくに", 喜界島: "きかいじま", 久米島: "くめじま", 宮古: "みやこ", 釧路: "くしろ", 高知: "こうち", 佐賀: "さが", 三沢: "みさわ",
+  庄内: "しょうない", 松山: "まつやま", 松本: "まつもと", 女満別: "めまんべつ", 石見: "いわみ", 多良間: "たらま", 対馬: "つしま", 帯広: "おびひろ",
+  大館能代: "おおだてのしろ", 但馬: "たじま", 稚内: "わっかない", 中標津: "なかしべつ", 鳥取: "とっとり", 天草: "あまくさ", 徳之島: "とくのしま", 那覇: "なは",
+  南紀白浜: "なんきしらはま", 南大東: "みなみだいとう", 北大東: "きただいとう", 能登: "のと", 函館: "はこだて", 八丈島: "はちじょうじま", 福江: "ふくえ",
+  米子: "よなご", 北九州: "きたきゅうしゅう", 紋別: "もんべつ", 与那国: "よなぐに", 与論: "よろん", 利尻: "りしり", 種子島: "たねがしま", 出雲: "いずも",
+  小松: "こまつ", 静岡: "しずおか", 石垣: "いしがき", 鹿児島: "かごしま", 大分: "おおいた", 富山: "とやま", 新潟: "にいがた", 神戸: "こうべ", 成田: "なりた",
+  羽田: "はねだ", 丘珠: "おかだま", 新千歳: "しんちとせ", 伊丹: "いたみ", 関西: "かんさい", 小牧: "こまき", 中部: "ちゅうぶ", 山口宇部: "やまぐちうべ",
+  宮崎: "みやざき", 熊本: "くまもと", 長崎: "ながさき", 広島: "ひろしま", 岡山: "おかやま", 高松: "たかまつ", 徳島: "とくしま", 秋田: "あきた", 山形: "やまがた",
+  青森: "あおもり", 仙台: "せんだい", 福島: "ふくしま", 札幌: "さっぽろ", 福岡: "ふくおか", 名古屋: "なごや", 東京: "とうきょう", 大阪: "おおさか",
+  // 海外の地名
+  釜山: "プサン", 済州: "チェジュ", 大邱: "テグ", 務安: "ムアン", 仁川: "インチョン", 金浦: "キンポ", 香港: "ホンコン", 台北: "タイペイ", 台中: "タイチュウ",
+  台南: "タイナン", 高雄: "たかお", 桃園: "とうえん", 上海: "シャンハイ", 浦東: "プードン", 虹橋: "ホンチャオ", 北京大興: "ペキンだいこう", 北京: "ペキン",
+  広州: "こうしゅう", 杭州: "こうしゅう", 青島: "チンタオ", 大連: "だいれん", 天津: "てんしん", 瀋陽: "しんよう", 廈門: "アモイ", 厦門: "アモイ", 深圳: "しんせん",
+  成都: "せいと", 重慶: "じゅうけい", 西安: "せいあん", 武漢: "ぶかん", 長沙: "ちょうさ", 南京: "なんきん", 昆明: "こんめい", 寧波: "ねいは", 無錫: "むしゃく",
+  鄭州: "ていしゅう", 済南: "さいなん", 煙台: "えんたい", 長春: "ちょうしゅん", 福州: "ふくしゅう", 西寧: "せいねい",
+  // 会社名
+  日本航空: "にほんこうくう", 全日空: "ぜんにっくう", 全日本空輸: "ぜんにっぽんくうゆ", 日本トランスオーシャン航空: "にほんトランスオーシャンこうくう",
+  日本エアコミューター: "にほんエアコミューター", 大韓航空: "だいかんこうくう", 中国国際航空: "ちゅうごくこくさいこうくう", 中国東方航空: "ちゅうごくとうほうこうくう",
+  中国南方航空: "ちゅうごくなんぽうこうくう", 四川航空: "しせんこうくう", 山東航空: "さんとうこうくう", 海南航空: "かいなんこうくう", 吉祥航空: "きっしょうこうくう",
+  春秋航空: "しゅんじゅうこうくう", 奥凱航空: "おうがいこうくう", 香港航空: "ホンコンこうくう", 香港エクスプレス航空: "ホンコンエクスプレスこうくう",
+  S7航空: "エスセブンこうくう", SCAT航空: "スキャットこうくう", MIATモンゴル航空: "ミアットモンゴルこうくう", LOTポーランド航空: "ロットポーランドこうくう",
+  KLMオランダ航空: "ケーエルエムオランダこうくう",
+  // 言葉
+  行き: "ゆき", 携帯品: "けいたいひん", 別送品: "べっそうひん", 二次元コード: "にじげんコード", 振り替え: "ふりかえ", 搭乗券: "とうじょうけん",
+  保安検査場: "ほあんけんさじょう", 電子申告端末: "でんししんこくたんまつ", 乗り継ぎ: "のりつぎ", 液体物: "えきたいぶつ", 手荷物: "てにもつ", 係員: "かかりいん",
+};
+let JA_READ_RE = null;
+function annReadJa(text) {
+  // 設定の「読み方の直し」（本人が足した分）を先に
+  for (const line of String(cfg.annReadFix || "").split(/\n/)) {
+    const m = line.split(/[=＝]/); if (m.length === 2 && m[0].trim()) text = text.split(m[0].trim()).join(m[1].trim());
+  }
+  if (!JA_READ_RE) JA_READ_RE = new RegExp(Object.keys(JA_READ).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
+  return text.replace(/便/g, "びん").replace(JA_READ_RE, m => JA_READ[m]);
+}
+// 中国語の便名は1けたずつ（空港の放送と同じ。1 は「幺」）
+const ZH_DIG = "零幺二三四五六七八九";
 // いま鳴っている声を止める（次の声と重ならないように）
 let annSrc = null;
 function annStop() {
@@ -1512,7 +1555,7 @@ function annStop() {
 let annCloud = null;   // null=まだ試していない / true=使える / false=使えない（このページを開いている間は端末の声）
 async function annSay(text, lang) {
   if (!text) return;
-  if (lang === "ja") text = text.replace(/便/g, "びん");   // 「べん」と読まれないように
+  if (lang === "ja") text = annReadJa(text);   // 便＝びん、地名・会社名の読み、本人の直し
   if (annCloud !== false && annCtx) {
     try {
       const r = await fetch(`api/tts?lang=${lang}&text=${encodeURIComponent(text)}` + (lang === "ja" ? "&v=" + encodeURIComponent(cfg.annVoice || "hd") : ""));
@@ -1534,7 +1577,7 @@ async function annSay(text, lang) {
 function annSayLocal(text, lang) {
   return new Promise(res => {
     if (!text) return res();
-    if (lang === "ja") text = text.replace(/便/g, "びん");
+    if (lang === "ja") text = annReadJa(text);
     if (lang !== "ja" && !annVoice(lang)) return res();   // 英語の声が無い端末では英語は流さない
     const u = new SpeechSynthesisUtterance(text);
     u.lang = {ja: "ja-JP", en: "en-US", zh: "zh-CN", ko: "ko-KR"}[lang] || lang; const v = annVoice(lang); if (v) u.voice = v;
@@ -1621,14 +1664,15 @@ function annTextZK(r, kind, no, pre, ap) {
   const [alZh, alKo] = AL_ZK[pre] || [alEn, alEn];
   const pz = String(ap[3] || ap[1] || ap[0]).replace(/\(.*?\)|（.*?）/g, "").trim(), pk = String(ap[2] || ap[1] || ap[0]).replace(/\(.*?\)|（.*?）/g, "").trim(), ro = roK(pk);
   const g = r.gate ? String(r.gate) : "", h = r.changed != null ? Math.floor(r.changed / 60) % 24 : 0, m = r.changed != null ? r.changed % 60 : 0;
-  const fz = `${alZh}${no}次航班飞往${pz}`, fk = `${pk}${ro} 가는 ${alKo} ${no}편`;
+  const noZh = String(no).replace(/\d/g, d => ZH_DIG[d]);
+  const fz = `${alZh}${noZh}次航班飞往${pz}`, fk = `${pk}${ro} 가는 ${alKo} ${no}편`;
   if (kind === "board") return {zh: `各位旅客请注意。乘坐${fz}的旅客，现在请由${g ? g + "号" : ""}登机口开始登机。请确认好您手中的登机牌，前往${g ? g + "号" : ""}登机口。`,
     ko: `승객 여러분께 안내 말씀드립니다. ${fk}이 지금부터 ${g ? g + "번 " : ""}탑승구에서 탑승을 시작합니다. 소지하신 탑승권을 확인하신 후 ${g ? g + "번 " : ""}탑승구로 나와 주시기 바랍니다.`};
   if (kind === "final") return {zh: `现在进行最后登机广播。乘坐${fz}的旅客，现在正在进行最后登机。尚未登机的旅客，请立即前往${g ? g + "号" : ""}登机口。`,
     ko: `최종 탑승 안내 말씀드립니다. ${fk}의 최종 탑승 안내를 하고 있습니다. 아직 탑승하지 않으신 승객께서는 지금 즉시 ${g ? g + "번 " : ""}탑승구로 나와 주시기 바랍니다.`};
   if (kind === "security") return {zh: `乘坐${fz}的旅客请注意。请在航班起飞前20分钟通过安全检查，并于起飞前10分钟到达登机口。为了不耽误您的行程，请尽早前往安全检查处。`,
     ko: `${fk} 탑승객 여러분께 안내 말씀드립니다. 보안검색대는 출발 시각 20분 전까지 통과해 주시고, 탑승구에는 출발 시각 10분 전까지 도착해 주시기 바랍니다. 항공기를 놓치시는 일이 없도록 서둘러 보안검색대로 이동해 주십시오.`};
-  if (kind === "arrive") return {zh: `到达航班通知。从${pz}飞来的${alZh}${no}次航班已经到达。`, ko: `도착편 안내 말씀드립니다. ${pk}에서 출발한 ${alKo} ${no}편이 방금 도착했습니다.`};
+  if (kind === "arrive") return {zh: `到达航班通知。从${pz}飞来的${alZh}${noZh}次航班已经到达。`, ko: `도착편 안내 말씀드립니다. ${pk}에서 출발한 ${alKo} ${no}편이 방금 도착했습니다.`};
   if (kind === "cancel") return {zh: `各位旅客请注意。${fz}的航班已经取消。乘坐该航班的旅客，请前往航空公司柜台或通过官方网站办理改签手续。给您带来不便，敬请谅解。`,
     ko: `승객 여러분께 알려드립니다. ${fk}은 결항되었습니다. 해당 항공편을 이용하시는 승객께서는 항공사 카운터 또는 홈페이지에서 대체편 변경 절차를 진행해 주시기 바랍니다. 불편을 드려 죄송합니다.`};
   if (kind === "delay") return r.changed != null
@@ -1844,7 +1888,7 @@ setInterval(() => { if (gvOn()) renderGate(); }, 1000);   // 日英の切替（6
 /* ---------- 新しい版の確認 ----------
    案内板は開きっぱなしで使うので、直した内容が届かない。10 分ごとに版を調べ、新しければ読み込み直す。
    放送を流す設定のときは、読み込み直すと音の許可（タップ）が消えるので、自動では直さず「タップで更新」を出す */
-const BUILD = "2026-12-17d";
+const BUILD = "2026-12-17e";
 setInterval(async () => {
   try {
     const h = await fetch(location.pathname + "?build=" + Date.now(), {cache: "no-store"}).then(r => r.text());
@@ -1944,7 +1988,7 @@ function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo; $("s_local").checked = !!cfg.local;
   $("s_airport").value = apNow(); drawViewChecks(apNow(), cfg.views);
   $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keepArr").value = cfg.keepArr; $("s_keepDep").value = cfg.keepDep;
-  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_announce").checked = !!cfg.announce; $("s_annen").checked = cfg.annEn !== false; $("s_annzk").checked = cfg.annZhKo !== false; $("s_annvoice").value = cfg.annVoice || "hd"; $("s_gate").value = cfg.gate || ""; document.querySelectorAll("[data-ann]").forEach(x => x.checked = (cfg.annKinds || {})[x.dataset.ann] !== false); $("s_langsec").value = cfg.langsec;
+  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_announce").checked = !!cfg.announce; $("s_annen").checked = cfg.annEn !== false; $("s_annzk").checked = cfg.annZhKo !== false; $("s_annvoice").value = cfg.annVoice || "hd"; $("s_annfix").value = cfg.annReadFix || ""; $("s_gate").value = cfg.gate || ""; document.querySelectorAll("[data-ann]").forEach(x => x.checked = (cfg.annKinds || {})[x.dataset.ann] !== false); $("s_langsec").value = cfg.langsec;
   drawLogoList();
   $("settings").classList.add("open");
 }
@@ -1952,7 +1996,7 @@ function closeSettings() { $("settings").classList.remove("open"); }
 $("s_cancel").onclick = closeSettings;
 // 日本語の声の試聴（チャイムなし・日本語だけ。選んでいる声ですぐ読む）
 $("s_annvtry").onclick = async () => {
-  annUnlock(); cfg.annVoice = $("s_annvoice").value; annStop();
+  annUnlock(); cfg.annVoice = $("s_annvoice").value; cfg.annReadFix = $("s_annfix").value; annStop();
   await annSay("お客様にご案内いたします。全日空、ろっぴゃくにじゅうよん便、福岡行きは、ただいまから、ろくじゅうに番ゲートより、ご搭乗を開始いたします。お手元の搭乗券をお確かめのうえ、ろくじゅうに番ゲートへ、お越しください。", "ja");
 };
 $("s_anntest").onclick = () => { cfg.annEn = $("s_annen").checked; cfg.annZhKo = $("s_annzk").checked; annTest(); };
@@ -1963,7 +2007,7 @@ $("sf").onsubmit = e => {
     key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked, local: $("s_local").checked,
     views: [...$("s_views").querySelectorAll("input:checked")].map(i => i.value),
     rotate: $("s_rotate").value, refresh: $("s_refresh").value, keepArr: $("s_keepArr").value, keepDep: $("s_keepDep").value, page: $("s_page").value,
-    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, foot: $("s_foot").checked, announce: $("s_announce").checked, annEn: $("s_annen").checked, annZhKo: $("s_annzk").checked, annVoice: $("s_annvoice").value, gate: $("s_gate").value.trim().toUpperCase().replace(/[^0-9A-Z]/g, ""), annKinds: Object.fromEntries([...document.querySelectorAll("[data-ann]")].map(x => [x.dataset.ann, x.checked])), langsec: $("s_langsec").value,
+    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, foot: $("s_foot").checked, announce: $("s_announce").checked, annEn: $("s_annen").checked, annZhKo: $("s_annzk").checked, annVoice: $("s_annvoice").value, annReadFix: $("s_annfix").value, gate: $("s_gate").value.trim().toUpperCase().replace(/[^0-9A-Z]/g, ""), annKinds: Object.fromEntries([...document.querySelectorAll("[data-ann]")].map(x => [x.dataset.ann, x.checked])), langsec: $("s_langsec").value,
   });
   saveCfg(cfg); applyScale(); viewIdx = 0; pageIdx = 0; store.arr = store.dep = null; closeSettings(); startTimers(); refresh();
 };
