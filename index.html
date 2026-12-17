@@ -1448,6 +1448,7 @@ function annVoice(lang) {
 let annCloud = null;   // null=まだ試していない / true=使える / false=使えない（このページを開いている間は端末の声）
 async function annSay(text, lang) {
   if (!text) return;
+  if (lang === "ja") text = text.replace(/便/g, "びん");   // 「べん」と読まれないように
   if (annCloud !== false && annCtx) {
     try {
       const r = await fetch(`api/tts?lang=${lang}&text=${encodeURIComponent(text)}`);
@@ -1463,6 +1464,7 @@ async function annSay(text, lang) {
 function annSayLocal(text, lang) {
   return new Promise(res => {
     if (!text) return res();
+    if (lang === "ja") text = text.replace(/便/g, "びん");
     if (lang !== "ja" && !annVoice(lang)) return res();   // 英語の声が無い端末では英語は流さない
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang === "ja" ? "ja-JP" : "en-US"; const v = annVoice(lang); if (v) u.voice = v;
@@ -1521,7 +1523,9 @@ function annText(r, kind) {
   const gEn = r.gate ? String(r.gate) : "", g = gEn ? kanaGate(gEn) : "";
   const hm = v => v == null ? "" : kanaTime(v);
   if (kind === "board") return {ja: head + `${alJa}、${no}便は、ただいまより${g ? g + "番搭乗口から" : ""}機内へのご案内を開始いたします。搭乗券をお手元にご用意ください。`, en: `${enHead} is now boarding${gEn ? " at gate " + gEn : ""}.`};
-  if (kind === "final") return {ja: `${alJa}、${no}便、${pj}行きは、まもなく出発いたします。ご搭乗のお客様は、${g ? g + "番搭乗口まで" : "搭乗口まで"}お急ぎください。`, en: `${enHead} is now ready for departure. Passengers should proceed immediately to${gEn ? " gate " + gEn : " the gate"}.`};
+  if (kind === "final") return {ja: `${alJa}、${no}便、${pj}行きをご利用のお客様に、ご搭乗の最終のご案内をいたします。${alJa}、${no}便は、まもなく出発いたします。まだご搭乗になっていないお客様は、${g ? g + "番搭乗口まで" : "搭乗口まで"}お急ぎください。`, en: `This is the final call for ${alEn} flight ${noEn} to ${pe}. Passengers who have not yet boarded, please proceed immediately to${gEn ? " gate " + gEn : " the gate"}.`};
+  if (kind === "security") return {ja: `${alJa}、${no}便、${pj}行きをご利用のお客様で、まだ保安検査場をお通りでないお客様は、お急ぎ保安検査場をお通りください。${alJa}、${no}便、${pj}行きは、${g ? g + "番搭乗口から" : ""}まもなく搭乗のご案内を開始いたします。`, en: `Passengers on ${alEn} flight ${noEn} to ${pe} who have not yet passed through security, please proceed to the security checkpoint immediately.`};
+  if (kind === "arrive") return {ja: `${pj}からの${alJa}、${no}便は、ただいま到着いたしました。お出迎えのお客様は、到着口でお待ちください。`, en: `Ladies and gentlemen, ${alEn} flight ${noEn} from ${pe} has just arrived.`};
   if (kind === "cancel") return {ja: head + `${alJa}、${no}便は、欠航となりました。ご迷惑をおかけいたしますことを、深くお詫び申し上げます。`, en: `${enHead} has been cancelled. We apologize for the inconvenience.`};
   if (kind === "delay") return {ja: head + (r.changed != null ? `${alJa}、${no}便の出発時刻は、${hm(r.changed)}に変更となりました。` : `${alJa}、${no}便は、出発が遅れております。`) + "お急ぎのところ、ご迷惑をおかけいたします。", en: `${enHead} has been delayed.` + (r.changed != null ? ` The new departure time is ${String(Math.floor(r.changed / 60) % 24).padStart(2, "0")}:${String(r.changed % 60).padStart(2, "0")}.` : "")};
   if (kind === "gate") return {ja: head + `${alJa}、${no}便の搭乗口は、${g}番に変更となりました。`, en: `${enHead} will now depart from gate ${gEn}.`};
@@ -1530,43 +1534,50 @@ function annText(r, kind) {
 // データ更新のたびに、出発便の変化を調べて放送を積む（最初の1回は今の状態を覚えるだけ）
 function announceCheck() {
   if (!cfg.announce || cfg.demo && !cfg.annDemo) return;
-  const terms = [...new Set(cfg.views.filter(v => v.endsWith("-dep")).map(v => v.split("-")[0]))];
-  if (!terms.length || !store.dep) return;
-  const now = nowJst().min, seen = new Set();
-  for (const term of terms) for (const r of (toRows("dep", term) || [])) {
-    const key = (r.nums[0] || "") + "@" + r.sched; if (seen.has(key)) continue; seen.add(key);
-    const prev = annState.get(key), cur = {code: r.code || "", gate: r.gate || "", changed: r.changed};
-    annState.set(key, cur);
-    if (!annPrimed || !prev) continue;
-    const soon = r.sched == null || (rel(r.sched, now) ?? 0) > -120;   // 何時間も前の便は流さない
-    if (!soon) continue;
-    let kind = null;
-    if (cur.code !== prev.code) kind = /^(NowBoarding|Boarding)$/.test(cur.code) ? "board" : cur.code === "FinalCall" ? "final" : cur.code === "Cancelled" ? "cancel" : /^(Delayed|NewTime)$/.test(cur.code) ? "delay" : null;
-    if (!kind && prev.gate && cur.gate && prev.gate !== cur.gate) kind = "gate";
-    if (!kind && cur.changed != null && prev.changed != null && cur.changed !== prev.changed && cur.changed > prev.changed) kind = "delay";
-    if (kind) annPush(r, key, kind);
-  }
-  // 時刻での放送（本物の空港と同じく、出発の何分前に流す）。状態の更新が来ないデータでも流れる
-  //   国内線: 搭乗開始 20 分前・最終案内 12 分前 / 国際線: 30 分前・20 分前。遅れて開いても 5 分以内なら流す
-  for (const term of terms) {
-    const intl = !!termDef(term).intl;
-    for (const r of (toRows("dep", term) || [])) {
-      const key = (r.nums[0] || "") + "@" + r.sched;
-      if (/^(Departed|Cancelled|GateClosed|Closed)$/.test(r.code || "")) continue;
-      const left = rel(r.changed ?? r.sched, now); if (left == null) continue;
-      const [bd, fc] = intl ? [30, 20] : [20, 12];
-      if (left <= fc && left > fc - 5) annPush(r, key, "final");
-      else if (left <= bd && left > bd - 5) annPush(r, key, "board");
+  const termsOf = d => [...new Set(cfg.views.filter(v => v.endsWith("-" + d)).map(v => v.split("-")[0]))];
+  const now = nowJst().min;
+  for (const dir of ["dep", "arr"]) {
+    const terms = termsOf(dir); if (!terms.length || !store[dir]) continue;
+    const seen = new Set();
+    for (const term of terms) {
+      const intl = !!termDef(term).intl;
+      for (const r of (toRows(dir, term) || [])) {
+        const key = dir + ":" + (r.nums[0] || "") + "@" + r.sched; if (seen.has(key)) continue; seen.add(key);
+        // 1) 状態の変化での放送（最初の1回は今の状態を覚えるだけ）
+        const prev = annState.get(key), cur = {code: r.code || "", gate: r.gate || "", changed: r.changed};
+        annState.set(key, cur);
+        const recent = r.sched == null || (rel(r.sched, now) ?? 0) > -120;   // 何時間も前の便は流さない
+        if (annPrimed && prev && recent) {
+          let kind = null;
+          if (dir === "arr") kind = cur.code !== prev.code && cur.code === "Arrived" ? "arrive" : null;
+          else {
+            if (cur.code !== prev.code) kind = /^(NowBoarding|Boarding)$/.test(cur.code) ? "board" : cur.code === "FinalCall" ? "final" : cur.code === "Cancelled" ? "cancel" : /^(Delayed|NewTime)$/.test(cur.code) ? "delay" : null;
+            if (!kind && prev.gate && cur.gate && prev.gate !== cur.gate) kind = "gate";
+            if (!kind && cur.changed != null && prev.changed != null && cur.changed > prev.changed) kind = "delay";
+          }
+          if (kind) annPush(r, key, kind);
+        }
+        // 2) 時刻での放送（本物の空港と同じく、出発の何分前に流す。状態が来ないデータでも流れる）。遅れて開いても 5 分以内なら流す
+        if (/^(Departed|Cancelled|GateClosed|Closed)$/.test(r.code || "")) continue;
+        const left = rel(r.changed ?? r.sched, now); if (left == null) continue;
+        const win = m => left <= m && left > m - 5;
+        if (dir === "arr") { if (r.code !== "Arrived" && win(0)) annPush(r, key, "arrive"); continue; }
+        //   国内線: 保安検査 30 分前・搭乗開始 20 分前・最終案内 12 分前 / 国際線: 50・30・20 分前
+        const [sc, bd, fc] = intl ? [50, 30, 20] : [30, 20, 12];
+        if (win(fc)) annPush(r, key, "final");
+        else if (win(bd)) annPush(r, key, "board");
+        else if (win(sc)) annPush(r, key, "security");
+      }
     }
   }
   annPrimed = true;
   annRun();
-}
-// 同じ便の同じ放送は1回だけ（状態の変化と時刻の両方から来ても重ねない）
+}// 同じ便の同じ放送は1回だけ（状態の変化と時刻の両方から来ても重ねない）
 function annPush(r, key, kind) {
   const id = key + "#" + kind;
   if (annDone.has(id) || annQ.length >= 6) return;
   if (kind === "board" && annDone.has(key + "#final")) return;
+  if (kind === "security" && (annDone.has(key + "#board") || annDone.has(key + "#final"))) return;
   const a = annText(r, kind); if (!a) return;
   annDone.add(id); annQ.push(a);
 }
