@@ -436,7 +436,9 @@
       <label><input type="checkbox" data-ann="final"> ファイナルコール（12分前・20分前）</label>
       <label><input type="checkbox" data-ann="change"> 欠航・遅れ・搭乗口の変更</label>
       <label><input type="checkbox" data-ann="arrive"> 到着便（到着の画面を表示しているとき）</label>
+      <label><input type="checkbox" data-ann="general"> 館内放送（保安検査・液体物・税関・手荷物の注意など、15分に1回）</label>
     </div>
+    <label><input type="checkbox" id="s_annzk"> 国際線は中国語・韓国語でも案内する</label>
     <label><input type="checkbox" id="s_annen"> 放送のあとに英語でも案内する <button type="button" id="s_anntest">テスト放送</button></label>
     <div class="note">ブラウザの決まりで、ページを開いたあと一度画面をタップするまで音は出ません。放送は表示している画面の便だけです（到着便は到着の画面を入れたとき）。</div>
   </fieldset>
@@ -545,7 +547,7 @@ let VIEWS = viewsFor("HND");
 const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
 const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, announce: false, annEn: true, annKinds: {}, gate: "", local: false, airport: "HND", viewsBy: {}, styleBy: {}};
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, announce: false, annEn: true, annZhKo: true, annKinds: {}, gate: "", local: false, airport: "HND", viewsBy: {}, styleBy: {}};
 // 羽田空港公式サイトの案内板用ロゴ（画像はリポジトリに置かず、閲覧時に各自のブラウザが公式サイトから直接読み込む）
 const HND_TILE = "https://tokyo-haneda.com/site_resource/flight/img/logo/";
 const HND_TILES = {"6J":"SNJ","NH":"ANA","BC":"SKY","JL":"JAL","7G":"SFJ","HD":"ADO","EK":"UAE","AC":"ACA","TG":"THA","UA":"UAL","PG":"BKP","UL":"ALK","AA":"AAL","AS":"ASA","KC":"KZR","6E":"IGO","QF":"QFA","QR":"QTR","LA":"LAN","SQ":"SIA","LH":"DLH","TK":"THY","OZ":"AAR","KE":"KAL","BA":"BAW","MM":"APJ","AF":"AFR","UO":"HKE","CX":"CPA","GS":"GCR","TR":"TGW","PR":"PAL","VJ":"VJC","IT":"TTW","CI":"CAL","AY":"FIN","AI":"AIC","VA":"VOZ","MU":"CES","FM":"CSH","CA":"CCA","CZ":"CSN","NZ":"ANZ","SC":"CDG","BR":"EVA","SK":"SAS","FJ":"FJI","LY":"ELY","MH":"MAS","GA":"GIA","ET":"ETH","AZ":"ITY","DL":"DAL","VN":"HVN","HO":"DKH","KL":"KLM","D7":"XAX"};
@@ -625,7 +627,7 @@ function normView(v, ap = "HND") {
 function saveCfg(c) {
   try {
     localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views, rotate: c.rotate,
-      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, foot: c.foot, announce: c.announce, annEn: c.annEn, annKinds: c.annKinds || {}, gate: c.gate || "", local: c.local,
+      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, foot: c.foot, announce: c.announce, annEn: c.annEn, annZhKo: c.annZhKo, annKinds: c.annKinds || {}, gate: c.gate || "", local: c.local,
       airport: c.airport, viewsBy: {...(c.viewsBy || {}), [c.airport]: c.views}, styleBy: {...(c.styleBy || {}), [c.airport]: c.style}}));
   } catch (e) {}
 }
@@ -1490,7 +1492,7 @@ function annChime(up) {
 }// 声の選び方: 端末にある中で一番自然な声（Natural / Online / Enhanced / Premium の付いた新しい声）を優先。
 // 英語の声が無い端末では、日本語の声で英語を読ませると発音がひどいので、英語は流さない
 function annVoice(lang) {
-  const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.replace("_", "-").toLowerCase().startsWith(lang === "ja" ? "ja" : "en-"));
+  const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.replace("_", "-").toLowerCase().startsWith({ja: "ja", en: "en-", zh: "zh", ko: "ko"}[lang] || lang));
   const score = v => (/Natural|Online|Neural|Enhanced|Premium|拡張|プレミアム/i.test(v.name) ? 100 : 0)
     + (lang === "ja" ? (/Nanami|Kyoko|O-ren|Google 日本語/.test(v.name) ? 20 : 0) + (/Ichiro|Keita|Otoya|Hattori/.test(v.name) ? -10 : 0)
                      : (/en-US/i.test(v.lang) ? 10 : 0) + (/Jenny|Aria|Ava|Samantha|Google US/.test(v.name) ? 20 : 0) + (/Guy|Daniel|Fred|Alex/.test(v.name) ? -5 : 0));
@@ -1509,7 +1511,7 @@ async function annSay(text, lang) {
       annCloud = true;
       await new Promise(res => { const s = annCtx.createBufferSource(); s.buffer = buf; s.connect(annCtx.destination); s.onended = res; s.start(); setTimeout(res, buf.duration * 1000 + 2000); });
       return;
-    } catch (e) { if (annCloud === true) return; }   // 一度使えたなら、一時的な失敗で端末の声に切り替えない（その回は飛ばす）
+    } catch (e) {}   // 失敗した回は端末の声で読む（無料枠を使い切ったときなども黙らない）
   }
   return annSayLocal(text, lang);
 }
@@ -1519,7 +1521,7 @@ function annSayLocal(text, lang) {
     if (lang === "ja") text = text.replace(/便/g, "びん");
     if (lang !== "ja" && !annVoice(lang)) return res();   // 英語の声が無い端末では英語は流さない
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === "ja" ? "ja-JP" : "en-US"; const v = annVoice(lang); if (v) u.voice = v;
+    u.lang = {ja: "ja-JP", en: "en-US", zh: "zh-CN", ko: "ko-KR"}[lang] || lang; const v = annVoice(lang); if (v) u.voice = v;
     u.rate = lang === "ja" ? .92 : .88; u.pitch = 1; u.volume = 1;   // 空港の放送のように少しゆっくり
     let done = false; const fin = () => { if (!done) { done = true; res(); } };
     u.onend = fin; u.onerror = fin; setTimeout(fin, 30000);
@@ -1536,6 +1538,8 @@ async function annRun() {
     await annChime(true);
     await annSay(a.ja, "ja");
     if (cfg.annEn && a.en) { await new Promise(r => setTimeout(r, 500)); await annSay(a.en, "en"); }
+    if (cfg.annZhKo !== false && a.zh) { await new Promise(r => setTimeout(r, 500)); await annSay(a.zh, "zh"); }
+    if (cfg.annZhKo !== false && a.ko) { await new Promise(r => setTimeout(r, 500)); await annSay(a.ko, "ko"); }
     await new Promise(r => setTimeout(r, 2500));
   }
   annBusy = false;
@@ -1563,24 +1567,80 @@ function kanaTime(v) {
 }
 function annText(r, kind) {
   const n0 = String(r.nums[0] || ""), m = n0.match(/^([A-Z0-9]{2})\s*0*(\d+)/);
+  const pre = m ? m[1] : "", noEn = m ? m[2] : n0;
+  const ap = AIRPORTS[r.place] || [r.place || "", r.place || ""];
+  const T = annTextJE(r, kind); if (!T) return null;
+  if (JP_AIRPORTS.has(r.place)) return T;   // 中国語・韓国語は国際線の便だけ（国内線は日本語と英語）
+  return Object.assign(T, annTextZK(r, kind, noEn, pre, ap));
+}
+// 中国語・韓国語（本人が渡した文例 haneda_airport_tts_announcements.csv に合わせる）
+const AL_ZK = {JL: ["日本航空", "일본항공"], NH: ["全日空", "전일본공수"], KE: ["大韩航空", "대한항공"], OZ: ["韩亚航空", "아시아나항공"], CA: ["中国国际航空", "중국국제항공"],
+  MU: ["中国东方航空", "중국동방항공"], CZ: ["中国南方航空", "중국남방항공"], CX: ["国泰航空", "캐세이퍼시픽항공"], BR: ["长荣航空", "에바항공"], CI: ["中华航空", "중화항공"],
+  SQ: ["新加坡航空", "싱가포르항공"], TG: ["泰国国际航空", "타이항공"], UA: ["美国联合航空", "유나이티드항공"], AA: ["美国航空", "아메리칸항공"], DL: ["达美航空", "델타항공"],
+  "7C": ["济州航空", "제주항공"], LJ: ["真航空", "진에어"], TW: ["德威航空", "티웨이항공"], MM: ["乐桃航空", "피치항공"], GK: ["捷星日本航空", "제트스타재팬"], HX: ["香港航空", "홍콩항공"],
+  VN: ["越南航空", "베트남항공"], PR: ["菲律宾航空", "필리핀항공"], QR: ["卡塔尔航空", "카타르항공"], EK: ["阿联酋航空", "에미레이트항공"], LH: ["汉莎航空", "루프트한자"], AF: ["法国航空", "에어프랑스"], BA: ["英国航空", "영국항공"], AY: ["芬兰航空", "핀에어"]};
+// 韓国語の「〜(으)로」: 最後の字にパッチム（ㄹ以外）があれば 으로
+const roK = w => { const c = String(w).slice(-1).charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 && c % 28 && c % 28 !== 8 ? "으로" : "로"; };
+function annTextZK(r, kind, no, pre, ap) {
+  const alEn = (typeof AL_EN !== "undefined" && AL_EN[pre]) || pre;
+  const [alZh, alKo] = AL_ZK[pre] || [alEn, alEn];
+  const pz = String(ap[3] || ap[1] || ap[0]).replace(/\(.*?\)|（.*?）/g, "").trim(), pk = String(ap[2] || ap[1] || ap[0]).replace(/\(.*?\)|（.*?）/g, "").trim(), ro = roK(pk);
+  const g = r.gate ? String(r.gate) : "", h = r.changed != null ? Math.floor(r.changed / 60) % 24 : 0, m = r.changed != null ? r.changed % 60 : 0;
+  const fz = `${alZh}${no}次航班飞往${pz}`, fk = `${pk}${ro} 가는 ${alKo} ${no}편`;
+  if (kind === "board") return {zh: `各位旅客请注意。乘坐${fz}的旅客，现在请由${g ? g + "号" : ""}登机口开始登机。请确认好您手中的登机牌，前往${g ? g + "号" : ""}登机口。`,
+    ko: `승객 여러분께 안내 말씀드립니다. ${fk}이 지금부터 ${g ? g + "번 " : ""}탑승구에서 탑승을 시작합니다. 소지하신 탑승권을 확인하신 후 ${g ? g + "번 " : ""}탑승구로 나와 주시기 바랍니다.`};
+  if (kind === "final") return {zh: `现在进行最后登机广播。乘坐${fz}的旅客，现在正在进行最后登机。尚未登机的旅客，请立即前往${g ? g + "号" : ""}登机口。`,
+    ko: `최종 탑승 안내 말씀드립니다. ${fk}의 최종 탑승 안내를 하고 있습니다. 아직 탑승하지 않으신 승객께서는 지금 즉시 ${g ? g + "번 " : ""}탑승구로 나와 주시기 바랍니다.`};
+  if (kind === "security") return {zh: `乘坐${fz}的旅客请注意。请在航班起飞前20分钟通过安全检查，并于起飞前10分钟到达登机口。为了不耽误您的行程，请尽早前往安全检查处。`,
+    ko: `${fk} 탑승객 여러분께 안내 말씀드립니다. 보안검색대는 출발 시각 20분 전까지 통과해 주시고, 탑승구에는 출발 시각 10분 전까지 도착해 주시기 바랍니다. 항공기를 놓치시는 일이 없도록 서둘러 보안검색대로 이동해 주십시오.`};
+  if (kind === "arrive") return {zh: `到达航班通知。从${pz}飞来的${alZh}${no}次航班已经到达。`, ko: `도착편 안내 말씀드립니다. ${pk}에서 출발한 ${alKo} ${no}편이 방금 도착했습니다.`};
+  if (kind === "cancel") return {zh: `各位旅客请注意。${fz}的航班已经取消。乘坐该航班的旅客，请前往航空公司柜台或通过官方网站办理改签手续。给您带来不便，敬请谅解。`,
+    ko: `승객 여러분께 알려드립니다. ${fk}은 결항되었습니다. 해당 항공편을 이용하시는 승객께서는 항공사 카운터 또는 홈페이지에서 대체편 변경 절차를 진행해 주시기 바랍니다. 불편을 드려 죄송합니다.`};
+  if (kind === "delay") return r.changed != null
+    ? {zh: `各位旅客请注意。${fz}的起飞时间将变更为${h}点${m ? m + "分" : "整"}。由此给各位旅客带来的不便，我们深表歉意。`, ko: `승객 여러분께 안내 말씀드립니다. ${fk}은 출발 시각이 ${h}시${m ? " " + m + "분" : ""}으로 변경되었습니다. 이용에 큰 불편을 드려 대단히 죄송합니다.`}
+    : {zh: `各位旅客请注意。${fz}将延误起飞。由此给各位旅客带来的不便，我们深表歉意。`, ko: `승객 여러분께 안내 말씀드립니다. ${fk}은 출발이 지연되고 있습니다. 이용에 큰 불편을 드려 대단히 죄송합니다.`};
+  if (kind === "gate") return {zh: `各位旅客请注意。${fz}的登机口已变更为${g}号登机口。请前往${g}号登机口。`, ko: `승객 여러분께 안내 말씀드립니다. ${fk}의 탑승구가 ${g}번으로 변경되었습니다. ${g}번 탑승구로 이동해 주시기 바랍니다.`};
+  return {};
+}
+// 「KOREAN AIR」→「Korean Air」（3文字以下の ANA・JAL などはそのまま）
+const annTitle = s => s.length > 3 && /^[A-Z][A-Z\s.\-]+$/.test(s) ? s.split(" ").map(w => w[0] + w.slice(1).toLowerCase()).join(" ") : s;
+const AL_EN_SAY = {JL: "Japan Airlines", NH: "ANA"};   // 英語の放送での呼び方（文例どおり）
+function annTextJE(r, kind) {
+  const n0 = String(r.nums[0] || ""), m = n0.match(/^([A-Z0-9]{2})\s*0*(\d+)/);
   const pre = m ? m[1] : "", noEn = m ? m[2] : n0, no = /^\d+$/.test(noEn) ? kanaNum(noEn) : noEn;
-  // 放送での呼び方（表示名と違う会社）。ANA は空港の放送では「全日空」
   const AL_SAY = {NH: "全日空", JL: "日本航空", BC: "スカイマーク", HD: "エアドゥ", "6J": "ソラシドエア", "7G": "スターフライヤー", NU: "日本トランスオーシャン航空", MM: "ピーチ", GK: "ジェットスター", NQ: "エアージャパン"};
   const alJa = AL_SAY[pre] || (AIRLINES[IATA2ICAO[pre]] || AIRLINES[r.airline] || [])[0] || pre;
-  const alEn = (typeof AL_EN !== "undefined" && AL_EN[pre]) || pre;
+  const alEn = AL_EN_SAY[pre] || annTitle((typeof AL_EN !== "undefined" && AL_EN[pre]) || pre);
   const ap = AIRPORTS[r.place] || [r.place || "", r.place || ""];
   const pj = String(ap[0]).replace(/\(.*?\)|（.*?）/g, "").replace(/[\s　]/g, ""), pe = String(ap[1] || "").replace(/\(.*?\)|（.*?）/g, "").trim();
-  const head = `${alJa}、${no}便、${pj}行きをご利用のお客様にご案内いたします。`;
-  const enHead = `Ladies and gentlemen, ${alEn} flight ${noEn} to ${pe}`;
+  // 放送文は本人が渡した文例（TTS用に読点を入れたもの）に合わせる。理由（使用機到着遅れ・悪天候など）はデータに無いので言わない
+  const fl = `${alJa}、${no}便、${pj}行き`, flEn = `${alEn}, Flight ${noEn}, to ${pe}`;
   const gEn = r.gate ? String(r.gate) : "", g = gEn ? kanaGate(gEn) : "";
   const hm = v => v == null ? "" : kanaTime(v);
-  if (kind === "board") return {ja: head + `${alJa}、${no}便は、ただいまより${g ? g + "番搭乗口から" : ""}機内へのご案内を開始いたします。搭乗券をお手元にご用意ください。`, en: `${enHead} is now boarding${gEn ? " at gate " + gEn : ""}.`};
-  if (kind === "final") return {ja: `${alJa}、${no}便、${pj}行きをご利用のお客様に、ご搭乗の最終のご案内をいたします。${alJa}、${no}便は、まもなく出発いたします。まだご搭乗になっていないお客様は、${g ? g + "番搭乗口まで" : "搭乗口まで"}お急ぎください。`, en: `This is the final call for ${alEn} flight ${noEn} to ${pe}. Passengers who have not yet boarded, please proceed immediately to${gEn ? " gate " + gEn : " the gate"}.`};
-  if (kind === "security") return {ja: `${alJa}、${no}便、${pj}行きをご利用のお客様で、まだ保安検査場をお通りでないお客様は、お急ぎ保安検査場をお通りください。${alJa}、${no}便、${pj}行きは、${g ? g + "番搭乗口から" : ""}まもなく搭乗のご案内を開始いたします。`, en: `Passengers on ${alEn} flight ${noEn} to ${pe} who have not yet passed through security, please proceed to the security checkpoint immediately.`};
-  if (kind === "arrive") return {ja: `${pj}からの${alJa}、${no}便は、ただいま到着いたしました。お出迎えのお客様は、到着口でお待ちください。`, en: `Ladies and gentlemen, ${alEn} flight ${noEn} from ${pe} has just arrived.`};
-  if (kind === "cancel") return {ja: head + `${alJa}、${no}便は、欠航となりました。ご迷惑をおかけいたしますことを、深くお詫び申し上げます。`, en: `${enHead} has been cancelled. We apologize for the inconvenience.`};
-  if (kind === "delay") return {ja: head + (r.changed != null ? `${alJa}、${no}便の出発時刻は、${hm(r.changed)}に変更となりました。` : `${alJa}、${no}便は、出発が遅れております。`) + "お急ぎのところ、ご迷惑をおかけいたします。", en: `${enHead} has been delayed.` + (r.changed != null ? ` The new departure time is ${String(Math.floor(r.changed / 60) % 24).padStart(2, "0")}:${String(r.changed % 60).padStart(2, "0")}.` : "")};
-  if (kind === "gate") return {ja: head + `${alJa}、${no}便の搭乗口は、${g}番に変更となりました。`, en: `${enHead} will now depart from gate ${gEn}.`};
+  const hmEn = v => `${String(Math.floor(v / 60) % 24).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
+  if (kind === "board") return {
+    ja: `お客様にご案内いたします。${fl}は、ただいまから、${g ? g + "番ゲートより、" : ""}ご搭乗を開始いたします。お手元の搭乗券をお確かめのうえ、${g ? g + "番ゲートへ、" : "搭乗口へ、"}お越しください。`,
+    en: `May I have your attention, please. ${flEn}, is now ready for boarding${gEn ? " at Gate " + gEn : ""}. Please have your boarding pass ready, and proceed to ${gEn ? "Gate " + gEn : "the gate"}.`};
+  if (kind === "final") return {
+    ja: `最終搭乗案内を、いたします。${fl}は、ただいま、ご搭乗の最終案内をいたしております。まだ、ご搭乗がお済みでないお客様は、至急、${g ? g + "番ゲートまで、" : "搭乗口まで、"}お越しください。`,
+    en: `This is the final boarding call for ${flEn}. All remaining passengers, please proceed immediately to ${gEn ? "Gate " + gEn : "the gate"}. Thank you.`};
+  if (kind === "security") return {
+    ja: `${fl}を、ご利用のお客様に、ご案内いたします。保安検査場は、出発時刻の、にじゅっぷんまえまでに、ご通過ください。また、搭乗口へは、出発時刻の、じゅっぷんまえまでに、お越しください。お乗り遅れのないよう、お早めに、保安検査場へ、お進みください。`,
+    en: `Attention passengers on ${flEn}. Please pass through the security checkpoint at least 20 minutes prior to your scheduled departure time, and arrive at your boarding gate at least 10 minutes before departure.`};
+  if (kind === "arrive") return {
+    ja: `到着便の、ご案内をいたします。${pj}からの、${alJa}、${no}便は、ただいま、到着いたしました。`,
+    en: `Ladies and gentlemen, ${alEn}, Flight ${noEn}, from ${pe}, has just arrived.`};
+  if (kind === "cancel") return {
+    ja: `お客様に、お知らせいたします。${fl}は、欠航となりました。ご利用のお客様は、航空会社のカウンター、または、ホームページにて、振り替え手続きを、お願いいたします。大変ご迷惑をおかけいたしますことを、お詫び申し上げます。`,
+    en: `Attention all passengers. ${flEn}, has been canceled. Passengers on this flight, please proceed to the airline counter or check the airline website for rebooking options. We apologize for the inconvenience.`};
+  if (kind === "delay") return r.changed != null ? {
+    ja: `お客様に、ご案内いたします。${fl}は、出発時刻を、${hm(r.changed)}に、変更させていただきます。ご利用のお客様には、大変ご迷惑をおかけいたしますことを、深くお詫び申し上げます。`,
+    en: `May I have your attention, please. ${flEn}, has been delayed. The new departure time is scheduled for ${hmEn(r.changed)}. We sincerely apologize for the inconvenience.`} : {
+    ja: `お客様に、ご案内いたします。${fl}は、出発が、遅れております。ご利用のお客様には、大変ご迷惑をおかけいたしますことを、深くお詫び申し上げます。`,
+    en: `May I have your attention, please. ${flEn}, has been delayed. We sincerely apologize for the inconvenience.`};
+  if (kind === "gate") return {
+    ja: `お客様に、ご案内いたします。${fl}の、搭乗口は、${g}番ゲートに、変更となりました。お手元の搭乗券をお確かめのうえ、${g}番ゲートへ、お越しください。`,
+    en: `May I have your attention, please. ${flEn}, will now depart from Gate ${gEn}. Please proceed to Gate ${gEn}.`};
   return null;
 }
 // データ更新のたびに、出発便の変化を調べて放送を積む（最初の1回は今の状態を覚えるだけ）
@@ -1624,8 +1684,47 @@ function announceCheck() {
     }
   }
   annPrimed = true;
+  annGeneral();
   annRun();
-}// 同じ便の同じ放送は1回だけ（状態の変化と時刻の両方から来ても重ねない）
+}// 館内放送（本人が渡した文例の 5・7・8・9・10）。15 分に1回、表示している画面に合うものを順番に流す
+const ANN_GENERAL = {
+  security: {ja: "ご搭乗のお客様に、ご案内いたします。保安検査場は、出発時刻の、にじゅっぷんまえまでに、ご通過ください。また、搭乗口へは、出発時刻の、じゅっぷんまえまでに、お越しください。お乗り遅れのないよう、お早めに、保安検査場へ、お進みください。",
+    en: "Attention all departing passengers. Please pass through the security checkpoint at least 20 minutes prior to your scheduled departure time, and arrive at your boarding gate at least 10 minutes before departure.",
+    zh: "各位乘机旅客请注意。请在航班起飞前20分钟通过安全检查，并于起飞前10分钟到达登机口。为了不耽误您的行程，请尽早前往安全检查处。",
+    ko: "탑승객 여러분께 안내 말씀드립니다. 보안검색대는 출발 시각 20분 전까지 통과해 주시고, 탑승구에는 출발 시각 10분 전까지 도착해 주시기 바랍니다. 항공기를 놓치시는 일이 없도록 서둘러 보안검색대로 이동해 주십시오."},
+  liquids: {ja: "国際線を、ご利用のお客様に、ご案内いたします。保安検査場へ、お進みになる前に、機内持ち込み手荷物の中の、液体物や、パソコンなどの電子機器を、お手元に、ご用意ください。なお、ひゃくミリリットルを超える容器に入った液体物は、機内に、お持ち込みいただけません。ご協力をお願いいたします。",
+    en: "Attention all international departing passengers. Before proceeding to the security checkpoint, please take out any liquids and electronic devices, such as laptops, from your carry-on baggage. Liquids in containers over 100 milliliters are not permitted on board. Thank you for your cooperation.",
+    zh: "各位乘坐国际航班的旅客请注意。在前往安全检查处之前，请将随身行李中的液体物品以及笔记本电脑等电子设备提前取出。此外，装在超过100毫升容器内的液体物品禁止随身携带登机。感谢您的配合。",
+    ko: "국제선을 이용하시는 승객 여러분께 안내 말씀드립니다. 보안검색대로 이동하시기 전에 기내 반입 수하물 속의 액체류 및 노트북 등 전자기기를 미리 꺼내 주시기 바랍니다. 또한 100밀리리터를 초과하는 용기에 담긴 액체류는 기내에 반입하실 수 없습니다. 협조해 주셔서 감사합니다."},
+  transfer: {ja: "羽田空港へ、ご到着のお客様に、ご案内いたします。国際線へ、お乗り継ぎのお客様は、国際線乗り継ぎの表示に、従ってお進みください。国内線へ、お乗り継ぎのお客様は、入国審査と、税関検査を、お済ませのうえ、乗り継ぎカウンターへ、お越しください。",
+    en: "Welcome to Haneda Airport. Passengers connecting to international flights, please follow the signs for International Transfers. Passengers connecting to domestic flights, please proceed through immigration and customs, then visit the domestic transfer desk.",
+    zh: "欢迎抵达羽田机场。需要转乘国际航班的旅客，请按照国际线转机指示牌前进。需要转乘日本国内航班的旅客，请在办理完入境审查和海关检查后，前往国内线转机柜台。",
+    ko: "하네다 공항에 도착하신 승객 여러분께 안내 말씀드립니다. 국제선으로 환승하시는 승객께서는 국제선 환승 표지판을 따라 이동해 주시기 바랍니다. 국내선으로 환승하시는 승객께서는 입국 심사와 세관 검사를 마치신 후 국내선 환승 카운터로 와 주시기 바랍니다."},
+  customs: {ja: "ご到着のお客様に、お知らせいたします。税関検査場では、携帯品、別送品申告書、または、ビジットジャパンウェブの、二次元コードを、ご提示ください。なお、電子申告端末を、ご利用のお客様は、パスポートと、二次元コードを、お手元に、ご用意ください。",
+    en: "Arriving passengers, please present your Customs Declaration Form, or your QR code from Visit Japan Web, at the customs inspection area. If you are using the electronic customs declaration gates, please have your passport and QR code ready.",
+    zh: "各位到达旅客请注意。在海关检查处，请出示您的携带有物品及分离运输行李申报单，或 Visit Japan Web 的二维码。使用电子申报终端的旅客，请提前准备好您的护照和二维码。",
+    ko: "도착하신 승객 여러분께 알려드립니다. 세관 검사장에서는 휴대품 및 별송품 신고서 또는 비짓 재팬 웹의 QR 코드를 제시해 주시기 바랍니다. 전자신고 단말기를 이용하시는 승객께서는 여권과 QR 코드를 미리 준비해 주시기 바랍니다."},
+  baggage: {ja: "空港をご利用のお客様に、お願いいたします。テロや、ハイジャック防止のため、ご自身の手荷物からは、目を離さないよう、お願いいたします。また、持ち主のわからない、不審な荷物を見かけましたら、お近くの係員、または、警察官まで、お知らせください。",
+    en: "May I have your attention, please. For security reasons, please do not leave your baggage unattended at any time. If you find any unattended baggage, please report it to an airport staff member or a police officer immediately.",
+    zh: "各位使用机场的旅客请注意。为防止恐怖袭击和劫机事件的发生，请看管好您的随身行李，切勿让行李离开您的视线。如发现无人认领的可疑物品，请立即通知附近的工作人员或警察。",
+    ko: "공항을 이용하시는 승객 여러분께 부탁 말씀드립니다. 테러 및 항공기 납치 방지를 위해 본인의 수하물에서 눈을 떼지 마시기 바랍니다. 또한 주인을 알 수 없는 수상한 짐을 발견하시면 가까운 공항 직원이나 경찰관에게 즉시 알려 주시기 바랍니다."},
+};
+let annGenAt = Date.now(), annGenIdx = 0;
+function annGeneral() {
+  if ((cfg.annKinds || {}).general === false || annQ.length || annBusy || Date.now() - annGenAt < 15 * 60e3) return;
+  const vs = gvOn() ? ["ALL-dep"] : cfg.views, intl = t => termDef(t).intl;
+  const dep = vs.filter(v => v.endsWith("-dep")).map(v => v.split("-")[0]), arr = vs.filter(v => v.endsWith("-arr")).map(v => v.split("-")[0]);
+  const list = [];
+  if (dep.some(t => intl(t) !== true)) list.push("security");                  // 国内線の出発がある画面
+  if (dep.some(t => intl(t) !== false) && apNow() !== "ITM") list.push("liquids");   // 国際線の出発
+  if (arr.some(t => intl(t) !== false) && apNow() !== "ITM") { if (apNow() === "HND") list.push("transfer"); list.push("customs"); }   // 国際線の到着（乗り継ぎの文は羽田用）
+  list.push("baggage");
+  annGenAt = Date.now();
+  const k = list[annGenIdx++ % list.length], a = ANN_GENERAL[k];
+  const zk = k === "liquids" || k === "transfer" || k === "customs" || dep.concat(arr).some(t => intl(t) !== false);
+  annQ.push(zk ? {...a} : {ja: a.ja, en: a.en});
+}
+// 同じ便の同じ放送は1回だけ（状態の変化と時刻の両方から来ても重ねない）
 function annPush(r, key, kind) {
   const id = key + "#" + kind;
   const group = /^(cancel|delay|gate)$/.test(kind) ? "change" : kind;
@@ -1792,13 +1891,13 @@ function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo; $("s_local").checked = !!cfg.local;
   $("s_airport").value = apNow(); drawViewChecks(apNow(), cfg.views);
   $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keepArr").value = cfg.keepArr; $("s_keepDep").value = cfg.keepDep;
-  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_announce").checked = !!cfg.announce; $("s_annen").checked = cfg.annEn !== false; $("s_gate").value = cfg.gate || ""; document.querySelectorAll("[data-ann]").forEach(x => x.checked = (cfg.annKinds || {})[x.dataset.ann] !== false); $("s_langsec").value = cfg.langsec;
+  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_announce").checked = !!cfg.announce; $("s_annen").checked = cfg.annEn !== false; $("s_annzk").checked = cfg.annZhKo !== false; $("s_gate").value = cfg.gate || ""; document.querySelectorAll("[data-ann]").forEach(x => x.checked = (cfg.annKinds || {})[x.dataset.ann] !== false); $("s_langsec").value = cfg.langsec;
   drawLogoList();
   $("settings").classList.add("open");
 }
 function closeSettings() { $("settings").classList.remove("open"); }
 $("s_cancel").onclick = closeSettings;
-$("s_anntest").onclick = () => { cfg.annEn = $("s_annen").checked; annTest(); };
+$("s_anntest").onclick = () => { cfg.annEn = $("s_annen").checked; cfg.annZhKo = $("s_annzk").checked; annTest(); };
 $("sf").onsubmit = e => {
   e.preventDefault();
   cfg = sanitize({
@@ -1806,7 +1905,7 @@ $("sf").onsubmit = e => {
     key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked, local: $("s_local").checked,
     views: [...$("s_views").querySelectorAll("input:checked")].map(i => i.value),
     rotate: $("s_rotate").value, refresh: $("s_refresh").value, keepArr: $("s_keepArr").value, keepDep: $("s_keepDep").value, page: $("s_page").value,
-    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, foot: $("s_foot").checked, announce: $("s_announce").checked, annEn: $("s_annen").checked, gate: $("s_gate").value.trim().toUpperCase().replace(/[^0-9A-Z]/g, ""), annKinds: Object.fromEntries([...document.querySelectorAll("[data-ann]")].map(x => [x.dataset.ann, x.checked])), langsec: $("s_langsec").value,
+    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, foot: $("s_foot").checked, announce: $("s_announce").checked, annEn: $("s_annen").checked, annZhKo: $("s_annzk").checked, gate: $("s_gate").value.trim().toUpperCase().replace(/[^0-9A-Z]/g, ""), annKinds: Object.fromEntries([...document.querySelectorAll("[data-ann]")].map(x => [x.dataset.ann, x.checked])), langsec: $("s_langsec").value,
   });
   saveCfg(cfg); applyScale(); viewIdx = 0; pageIdx = 0; store.arr = store.dep = null; closeSettings(); startTimers(); refresh();
 };
