@@ -274,16 +274,36 @@ async function aerodatabox(ctx, ap, dir) {
   return {source: src, list: out};
 }
 // ADB_KEY があれば全便、なければ ODPT の JAL・ANA 便。AeroDataBox が失敗したら（回数切れなど）ODPT に戻す
+// 両方あれば、全便は AeroDataBox（数時間おき）で出し、JAL・ANA グループの便だけ ODPT（1分ごと）の状態・時刻・搭乗口で上書きする
 const kansai = ap => async (ctx, dir) => {
   if (!ctx.env.ADB_KEY) return odptAirline(ctx, ap, dir);
-  try { return await aerodatabox(ctx, ap, dir); }
+  let r;
+  try { r = await aerodatabox(ctx, ap, dir); }
   catch (e) {
     if (!ctx.env.ODPT_KEY1) throw e;
-    const r = await odptAirline(ctx, ap, dir);
-    return {...r, source: r.source + "（AeroDataBox 失敗: " + String(e.message || e) + "）"};
+    const o = await odptAirline(ctx, ap, dir);
+    return {...o, source: o.source + "（AeroDataBox 失敗: " + String(e.message || e) + "）"};
   }
+  if (!ctx.env.ODPT_KEY1) return r;
+  try { return odptOverlay(r, await odptAirline(ctx, ap, dir), dir); }
+  catch (e) { return {...r, source: r.source + "（ODPT 失敗: " + String(e.message || e) + "）"}; }
 };
-
+function odptOverlay(r, o, dir) {
+  const S = dir === "arr" ? "Arrival" : "Departure", s = dir === "arr" ? "arrival" : "departure";
+  const nums = x => (Array.isArray(x["odpt:flightNumber"]) ? x["odpt:flightNumber"] : [x["odpt:flightNumber"]]).filter(Boolean).map(n => String(n).replace(/\s+/g, ""));
+  const live = new Map();
+  for (const x of o.list) for (const n of nums(x)) live.set(n + "@" + x[`odpt:scheduled${S}Time`], x);
+  let hit = 0;
+  for (const rec of r.list) {
+    const x = nums(rec).map(n => live.get(n + "@" + rec[`odpt:scheduled${S}Time`])).find(Boolean);
+    if (!x) continue;
+    hit++;
+    for (const k of ["odpt:flightStatus", `odpt:estimated${S}Time`, `odpt:actual${S}Time`]) { if (x[k]) rec[k] = x[k]; else delete rec[k]; }
+    if (x[`odpt:${s}Gate`]) rec[`odpt:${s}Gate`] = x[`odpt:${s}Gate`];
+    if (x["odpt:flightInformationText"]) rec["odpt:flightInformationText"] = x["odpt:flightInformationText"];
+  }
+  return {...r, source: r.source.replace(/）$/, "") + `・JAL・ANA の ${hit} 便は ODPT の最新の備考）`};
+}
 /* ===================== 入口 ===================== */
 const AIRPORTS = {HND: haneda};
 for (const ap of Object.keys(SOURCES)) AIRPORTS[ap] = other(ap);
