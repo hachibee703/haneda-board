@@ -213,6 +213,9 @@ async function aerodatabox(ctx, ap, dir) {
   // 画面は出発と到着を同時に読みに来るので、到着は少し待ってから出発側が入れたデータを使う（回数を2倍にしない）
   if (arr) await new Promise(r => setTimeout(r, 2500));
   const raw = await adbRaw(ctx, ap), now = jstNow();
+  // 取ってから 30 分以上たったデータは、備考（搭乗中・遅延・変更時刻など、すぐ変わるもの）を出さない（本人の希望 12/17）。
+  // 欠航・出発済み・到着済み・目的地変更は、あとで取り消されることがほぼ無いので古くても出す
+  const stale = !raw._at || Date.now() - raw._at > 30 * 60e3;
   const S = arr ? "Arrival" : "Departure", s = arr ? "arrival" : "departure";
   // 共同運航便の行には空港コードがなく名前だけのことがあるので、名前→コードの表を作る
   const nameMap = {};
@@ -245,6 +248,7 @@ async function aerodatabox(ctx, ap, dir) {
     const al = (f.airline || {}).iata || nums[0].slice(0, 2);
     let code = ADB_STATUS[f.status] || "";
     if (f.status === "EnRoute" && !arr) code = "Departed";
+    if (stale && !["Cancelled", "Departed", "Arrived"].includes(code)) code = "";
     const sched = adbHm(m.scheduledTime), rev = adbHm(m.revisedTime) || adbHm(m.predictedTime), rwy = adbHm(m.runwayTime);
     const term = ap === "ITM" ? (ITM_NORTH.has(al) ? "1" : "2") : (String(m.terminal || "1").replace(/\D/g, "") || "1");
     const rec = {
@@ -259,14 +263,14 @@ async function aerodatabox(ctx, ap, dir) {
     if (name) rec["x:placeName"] = {en: name};
     const done = ["Departed", "Arrived"].includes(code);
     if (done && (rwy || rev)) rec[`odpt:actual${S}Time`] = rev || rwy;
-    else if (rev && rev !== sched) { rec[`odpt:estimated${S}Time`] = rev; if (!code) code = "NewTime"; }
+    else if (rev && rev !== sched && !stale) { rec[`odpt:estimated${S}Time`] = rev; if (!code) code = "NewTime"; }
     if (f.status === "Diverted") rec["odpt:flightInformationText"] = {ja: "目的地変更", en: "Diverted"};
     if (code) rec["odpt:flightStatus"] = "odpt.FlightStatus:" + code;
     if (m.gate) rec[`odpt:${s}Gate`] = String(m.gate);
     out.push(rec);
   }
   const jt = ms => { const d = new Date(ms + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
-  const src = raw._at ? `AeroDataBox（全便・${jt(raw._at)} 時点・次の更新 ${raw._next < 9e15 ? jt(raw._next) + " ごろ" : "なし"}・今月の残り ${raw._left} 回）` : "AeroDataBox（全便）";
+  const src = raw._at ? `AeroDataBox（全便・${jt(raw._at)} 時点・次の更新 ${raw._next < 9e15 ? jt(raw._next) + " ごろ" : "なし"}・今月の残り ${raw._left} 回${stale ? "・古いので備考と変更時刻は出していません" : ""}）` : "AeroDataBox（全便）";
   return {source: src, list: out};
 }
 // ADB_KEY があれば全便、なければ ODPT の JAL・ANA 便。AeroDataBox が失敗したら（回数切れなど）ODPT に戻す
