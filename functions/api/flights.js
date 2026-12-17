@@ -113,9 +113,42 @@ function other(ap) {
     list: await cachedJson(ctx, `${ap}-${dir}`, CACHE_SEC, () => FETCHERS[ap]((u, i) => fetch(u, i), dir))});
 }
 
+/* ===================== 関西・伊丹（ODPT の JAL・ANA のデータから） =====================
+   両空港の公式サイトは自動での取得を断っている（HTTP 403）ので問い合わせない。
+   ODPT（公共交通オープンデータ）の JAL・ANA の運航情報から、その空港の便だけを取り出す。JAL・ANA グループ以外の便は出ない。 */
+const JP = new Set(("HND NRT KIX ITM UKB NGO NKM CTS OKD AKJ MMB KUH OBO HKD WKJ RIS OIR SHB MBE KUH AOJ MSJ HNA AXT ONJ SYO GAJ SDJ FKS " +
+  "HAC MYE OIM IBR FSZ MMJ NTQ KMQ TOY KIJ SDS TTJ YGJ IZO OKJ HIJ IWJ UBJ TKS TAK KCZ MYJ KKJ FUK HSG NGS KMJ OIT KMI KOJ TNE KUM " +
+  "ASJ KKX TKN OKE RNJ OKA UEO KJP MMY ISG OGN TRA MMD KTD AGJ OKI TSJ IKI FUJ AXJ SHM NKM UBJ").split(" "));
+const NAME_TERM = {ITM: op => op === "JAL" ? "1" : "2", KIX: () => "1"};
+async function odptAirline(ctx, ap, dir) {
+  const key = ctx.env.ODPT_KEY1;
+  if (!key) throw new Error("この空港の公式サイトは自動での取得を断っています。Cloudflare に ODPT_KEY1（ODPT のトークン）を入れると、JAL・ANA グループの便を表示できます");
+  const arr = dir === "arr", type = arr ? "FlightInformationArrival" : "FlightInformationDeparture";
+  const here = `odpt.Airport:${ap}`, mine = arr ? "odpt:arrivalAirport" : "odpt:departureAirport";
+  const other = arr ? "odpt:originAirport" : "odpt:destinationAirport", s = arr ? "arrival" : "departure", out = [];
+  for (const op of ["JAL", "ANA"]) {
+    const list = await cachedJson(ctx, `odpt-${op}-${type}`, CACHE_SEC, async () => {
+      const r = await fetch(`https://api.odpt.org/api/v4/odpt:${type}?odpt:operator=odpt.Operator:${op}&acl:consumerKey=${encodeURIComponent(key)}`);
+      if (!r.ok) throw new Error(`api.odpt.org HTTP ${r.status}`);
+      return r.json();
+    });
+    for (const rec of list) {
+      if (rec[mine] !== here) continue;
+      const o = {...rec};
+      const far = String(o[other] || "").split(":").pop();
+      o["x:intl"] = !!far && !JP.has(far);
+      o[`odpt:${s}AirportTerminal`] = `odpt.AirportTerminal:${ap}.Terminal${NAME_TERM[ap](op)}`;
+      out.push(o);
+    }
+  }
+  return {source: "ODPT（JAL・ANA の運航情報）", list: out};
+}
+
 /* ===================== 入口 ===================== */
 const AIRPORTS = {HND: haneda};
 for (const ap of Object.keys(SOURCES)) AIRPORTS[ap] = other(ap);
+AIRPORTS.KIX = (ctx, dir) => odptAirline(ctx, "KIX", dir);
+AIRPORTS.ITM = (ctx, dir) => odptAirline(ctx, "ITM", dir);
 
 export async function onRequestGet(ctx) {
   const u = new URL(ctx.request.url);
