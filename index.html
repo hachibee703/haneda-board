@@ -175,6 +175,38 @@
     background:var(--jbg);color:var(--jtxt)}
   .st-jp #main{padding:.45em .5em 0}
   .st-jp #rows{margin-top:0}
+  /* ===== 搭乗口の案内板（新千歳空港 国内線搭乗口の画面を手本に。ブログ yoshi223 の写真） ===== */
+  #gv{position:fixed;inset:0;z-index:20;background:#0b1636;color:#fff;font-family:"Segoe UI","Hiragino Sans","Meiryo",sans-serif;display:flex;flex-direction:column;font-size:calc(min(100vw / 16, 100vh / 9) * .5 * var(--scale,1))}
+  #gv[hidden]{display:none}
+  #gv .gh{flex:none;height:15%;display:grid;grid-template-columns:1.6fr 6fr 1.6fr;align-items:center;padding:0 2.5%;background:#0a1230;border-bottom:.09em solid #3fc23b}
+  #gv .gh .ic{width:1.25em;height:1em;justify-self:start}
+  #gv .gh .ic svg{width:100%;height:100%}
+  #gv .gh .tt{justify-self:center;font-size:1.45em;font-weight:700;letter-spacing:.06em;padding:.02em .7em;white-space:nowrap}
+  #gv .gh .tt.ja{letter-spacing:.35em;padding-left:1em}
+  #gv .gh .tt.y{color:#ffd21f}
+  #gv .gh .tt.fl{background:#3a62c9;color:#ff7a1e;align-self:stretch;display:flex;align-items:center;justify-self:stretch;justify-content:center;margin:.18em 0}
+  #gv .gh .ck{justify-self:end;text-align:right;line-height:1}
+  #gv .gh .ck small{display:block;font-size:.32em;opacity:.9;margin-bottom:.15em}
+  #gv .gh .ck span{font-size:.95em;font-weight:600}
+  #gv .gb{flex:1;display:grid;grid-template-rows:1.15fr 1fr 1fr;gap:2%;padding:1.2% 3% 2.5%;background:linear-gradient(#10204e,#0b1840)}
+  #gv .lb{font-size:.46em;color:#e8eeff;font-weight:600}
+  #gv .lb.y{color:#ffd21f}
+  #gv .dst{display:flex;flex-direction:column}
+  #gv .dst .v{flex:1;display:flex;align-items:center;justify-content:center;font-size:2.05em;font-weight:700;white-space:nowrap}
+  #gv .dst .v.sp{letter-spacing:1.1em;padding-left:1.1em}
+  #gv .dst .v.en{letter-spacing:.03em}
+  #gv .tm{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  #gv .tm>div{display:flex;flex-direction:column;height:100%}
+  #gv .tm .v{flex:1;font-size:1.6em;font-weight:600;line-height:1;align-items:center;display:flex;align-items:baseline;gap:.25em}
+  #gv .tm .v .ar{color:#ffc400;font-size:.9em}
+  #gv .tm .v .y{color:#ffc400}
+  #gv .tm .cg{display:flex;gap:2.6em}
+  #gv .fn{display:flex;flex-direction:column}
+  #gv .fn .v{flex:1;display:flex;align-items:center;gap:.25em;font-size:1.6em;font-weight:600;white-space:nowrap}
+  #gv .fn .logo{width:2.1em;height:.9em;font-size:1em}
+  #gv .fn .cs{display:flex;align-items:center;gap:.2em;font-size:.62em;margin-left:1.4em}
+  #gv .fn .cs .logo{width:2.2em;height:.85em}
+  #gv .none{grid-row:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;font-size:.9em;opacity:.9}
   #annbadge{position:fixed;left:50%;bottom:1em;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:.5em 1em;border-radius:.5em;font-size:14px;z-index:50;pointer-events:none}
   .jh .jpg{order:5;margin-left:auto;font-size:1.05em;font-weight:700;white-space:nowrap;opacity:.9}
   .jh .jpg~*{margin-left:0}
@@ -325,6 +357,7 @@
 </style>
 </head>
 <body>
+<div id="gv" hidden></div>
 <div id="board" class="st-intl">
  <div id="main">
   <div id="head" class="cols">
@@ -386,6 +419,10 @@
   <fieldset><legend>天気・表示</legend>
     <label><input type="checkbox" id="s_weather"> 出発地／行先の天気マークを表示（Open-Meteo の現在の天気。30分ごとに更新）</label>
     <label><input type="checkbox" id="s_foot"> 一番下の行（取得時刻・便数・出典など）を表示（タブレットで重なるときは外す）</label>
+  </fieldset>
+  <fieldset><legend>搭乗口の案内板</legend>
+    <label>搭乗口の番号 <input type="text" id="s_gate" size="6" placeholder="例 62"> 空欄なら、ふだんの出発・到着の案内板</label>
+    <div class="note">番号を入れると、その搭乗口の次の出発便を1便だけ大きく出します（先発便 → まもなくご案内 → 搭乗中 → まもなく搭乗終了。日本語と英語を交互に表示）。URLでも指定できます: <code>&amp;gate=62</code></div>
   </fieldset>
   <fieldset><legend>放送</legend>
     <label><input type="checkbox" id="s_announce"> 空港の放送を流す（「ピンポンパンポーン」＋案内の声）</label>
@@ -504,7 +541,7 @@ let VIEWS = viewsFor("HND");
 const LANGS = ["ja", "en", "ko", "zh"];           // AIRPORTS / STATUSES の配列の並び
 const CYCLE = ["ko", "en", "zh"];
 
-const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, announce: false, annEn: true, annKinds: {}, local: false, airport: "HND", viewsBy: {}, styleBy: {}};
+const DEFAULTS = {key1: "", key2: "", demo: false, views: ["ALL-arr"], rotate: 0, refresh: 60, keepArr: 20, keepDep: 0, page: 10, scale: 1, lang: "auto", langsec: 8, style: "auto", logoCdn: true, hndLogo: false, weather: true, foot: true, announce: false, annEn: true, annKinds: {}, gate: "", local: false, airport: "HND", viewsBy: {}, styleBy: {}};
 // 羽田空港公式サイトの案内板用ロゴ（画像はリポジトリに置かず、閲覧時に各自のブラウザが公式サイトから直接読み込む）
 const HND_TILE = "https://tokyo-haneda.com/site_resource/flight/img/logo/";
 const HND_TILES = {"6J":"SNJ","NH":"ANA","BC":"SKY","JL":"JAL","7G":"SFJ","HD":"ADO","EK":"UAE","AC":"ACA","TG":"THA","UA":"UAL","PG":"BKP","UL":"ALK","AA":"AAL","AS":"ASA","KC":"KZR","6E":"IGO","QF":"QFA","QR":"QTR","LA":"LAN","SQ":"SIA","LH":"DLH","TK":"THY","OZ":"AAR","KE":"KAL","BA":"BAW","MM":"APJ","AF":"AFR","UO":"HKE","CX":"CPA","GS":"GCR","TR":"TGW","PR":"PAL","VJ":"VJC","IT":"TTW","CI":"CAL","AY":"FIN","AI":"AIC","VA":"VOZ","MU":"CES","FM":"CSH","CA":"CCA","CZ":"CSN","NZ":"ANZ","SC":"CDG","BR":"EVA","SK":"SAS","FJ":"FJI","LY":"ELY","MH":"MAS","GA":"GIA","ET":"ETH","AZ":"ITY","DL":"DAL","VN":"HVN","HO":"DKH","KL":"KLM","D7":"XAX"};
@@ -532,6 +569,8 @@ function loadCfg() {
   if (q.has("weather")) c.weather = q.get("weather") !== "0";
   if (q.has("foot")) c.foot = q.get("foot") !== "0";
   if (q.has("announce")) c.announce = q.get("announce") !== "0";
+  if (q.has("gate")) c.gate = q.get("gate");
+  c.gate = String(c.gate || "").trim().toUpperCase().replace(/[^0-9A-Z]/g, "");
   if (q.has("logos")) c.logoCdn = q.get("logos") !== "0";
   if (q.has("hndlogo")) c.hndLogo = q.get("hndlogo") !== "0";
   if (q.has("demo")) c.demo = q.get("demo") !== "0";
@@ -582,7 +621,7 @@ function normView(v, ap = "HND") {
 function saveCfg(c) {
   try {
     localStorage.setItem(LS, JSON.stringify({key1: c.key1, key2: c.key2, demo: c.demo, views: c.views, rotate: c.rotate,
-      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, foot: c.foot, announce: c.announce, annEn: c.annEn, annKinds: c.annKinds || {}, local: c.local,
+      refresh: c.refresh, keepArr: c.keepArr, keepDep: c.keepDep, page: c.page, scale: c.scale, lang: c.lang, langsec: c.langsec, style: c.style, logoCdn: c.logoCdn, hndLogo: c.hndLogo, weather: c.weather, foot: c.foot, announce: c.announce, annEn: c.annEn, annKinds: c.annKinds || {}, gate: c.gate || "", local: c.local,
       airport: c.airport, viewsBy: {...(c.viewsBy || {}), [c.airport]: c.views}, styleBy: {...(c.styleBy || {}), [c.airport]: c.style}}));
   } catch (e) {}
 }
@@ -1056,7 +1095,7 @@ function styleFor(term, dir) {
   if (term === "T1" || term === "T2") return dir === "arr" ? "classic" : "modern";
   return "intl";
 }
-function render() { renderBoard(); fitText(); }
+function render() { if (gvOn()) { renderGate(); return; } $("gv").hidden = true; renderBoard(); fitText(); }
 // 地名・備考が枠に入りきらないときは「…」で切らず、文字を小さくして収める（最小60%。それでも入らなければ「…」）
 // 中身の実際の幅（小数まで）と枠の幅を比べる。scrollWidth は整数に丸められ、1px未満のはみ出しで「…」になるのを見逃すため
 function innerW(el) { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; }
@@ -1543,7 +1582,7 @@ function annText(r, kind) {
 // データ更新のたびに、出発便の変化を調べて放送を積む（最初の1回は今の状態を覚えるだけ）
 function announceCheck() {
   if (!cfg.announce || cfg.demo && !cfg.annDemo) return;
-  const termsOf = d => [...new Set(cfg.views.filter(v => v.endsWith("-" + d)).map(v => v.split("-")[0]))];
+  const termsOf = d => gvOn() ? (d === "dep" ? gvTerms() : []) : [...new Set(cfg.views.filter(v => v.endsWith("-" + d)).map(v => v.split("-")[0]))];
   const now = nowJst().min;
   for (const dir of ["dep", "arr"]) {
     const terms = termsOf(dir); if (!terms.length || !store[dir]) continue;
@@ -1552,6 +1591,7 @@ function announceCheck() {
       const intl = !!termDef(term).intl;
       for (const r of (toRows(dir, term) || [])) {
         const key = dir + ":" + (r.nums[0] || "") + "@" + r.sched; if (seen.has(key)) continue; seen.add(key);
+        if (gvOn() && gvGate(r.gate) !== cfg.gate) continue;   // 搭乗口の画面では、その搭乗口の便だけ放送する
         // 1) 状態の変化での放送（最初の1回は今の状態を覚えるだけ）
         const prev = annState.get(key), cur = {code: r.code || "", gate: r.gate || "", changed: r.changed};
         annState.set(key, cur);
@@ -1599,9 +1639,72 @@ function annTest() {
   annQ.push(annText(r, "board")); annRun();
 }
 
+/* ---------- 搭乗口の案内板 ----------
+   手本: 新千歳空港 国内線搭乗口の画面（先発便 / まもなくご案内＋搭乗開始予定 / 搭乗中 / まもなく搭乗終了、日英交互、
+   搭乗中と搭乗終了は見出しが青い帯とオレンジの文字に切り替わって点滅、便名は3文字コード＋共同運航便）
+   時刻の目安は放送と同じ（国内線: 搭乗開始 20 分前・搭乗終了間近 12 分前、国際線: 30 分前・20 分前） */
+const gvOn = () => !!cfg.gate;
+const gvGate = g => String(g || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+const gvTerms = () => { const ts = Object.keys(AP[apNow()].terms); return ts.includes("ALL") ? ["ALL"] : ts; };
+function gvFlight() {
+  const now = nowJst().min, seen = new Set(), list = [];
+  for (const term of gvTerms()) for (const r of (toRows("dep", term) || [])) {
+    if (r.cs || gvGate(r.gate) !== cfg.gate) continue;
+    const k = (r.nums[0] || "") + "@" + r.sched; if (seen.has(k)) continue; seen.add(k);
+    if (/^(Departed|Takeoff|LeftGate|Cancelled|GateClosed|Closed)$/.test(r.code || "")) continue;
+    const left = rel(r.changed ?? r.sched, now); if (left == null || left < -3) continue;   // 出発時刻を過ぎた便は次の便へ
+    list.push({r, left});
+  }
+  list.sort((a, b) => a.left - b.left);
+  return list[0] || null;
+}
+function gvCode(num) {
+  const m = String(num || "").match(/^([A-Z0-9]{2})\s*0*(\d+)$/i);
+  if (!m) return esc(num || "");
+  return esc((IATA2ICAO[m[1].toUpperCase()] || m[1].toUpperCase()) + m[2]);
+}
+function renderGate() {
+  const el = $("gv"); el.hidden = false;
+  const en = Math.floor(Date.now() / 6000) % 2 === 1, flash = Math.floor(Date.now() / 1000) % 2 === 1;
+  const f = store.dep ? gvFlight() : null, now = nowJst();
+  const ck = `<div class="ck"><small>${en ? "Current Time" : "現在時刻"}</small><span data-clk>${now.text}</span></div>`;
+  const ic = `<div class="ic">${ICON_DEP_W}</div>`;
+  if (!f) {
+    el.innerHTML = `<div class="gh">${ic}<div class="tt${en ? "" : " ja"}">${en ? "Gate " : ""}${esc(cfg.gate)}${en ? "" : " 番搭乗口"}</div>${ck}</div>
+      <div class="gb"><div class="none"><div>${store.dep ? "この搭乗口から出発する便はありません" : "読み込み中…"}</div><div style="font-size:.6em">${store.dep ? "No more departures from this gate" : "Loading"}</div></div></div>`;
+    return;
+  }
+  const {r, left} = f, intl = !JP_AIRPORTS.has(r.place);
+  const [bd, fc] = intl ? [30, 20] : [20, 12];
+  let st = r.code === "FinalCall" || left <= fc ? "final" : /^(NowBoarding|Boarding)$/.test(r.code || "") || left <= bd ? "board" : left <= bd + 25 ? "soon" : "first";
+  const T = {first: ["先 発 便", "1st Flight", ""], soon: ["まもなくご案内", "BOARDING SOON", "y"], board: ["搭 乗 中", "NOW BOARDING", "y"], final: ["まもなく搭乗終了", "FINAL CALL", "y"]}[st];
+  const blink = (st === "board" || st === "final") && flash;
+  const ttl = `<div class="tt${en ? "" : " ja"} ${blink ? "fl" : T[2]}">${en ? T[1] : T[0]}</div>`;
+  const ap = AIRPORTS[r.place] || [r.place, r.place];
+  const pj = String(ap[0]), pe = String(ap[1] || ap[0]).toUpperCase();
+  const fitSz = (s, n) => { const L = [...s].length; return L > n ? ` style="font-size:${(2.05 * n / L).toFixed(2)}em"` : ""; };   // 長い地名は1行に収まる大きさに
+  const dst = en ? `<div class="v en"${fitSz(pe, 16)}>${esc(pe)}</div>` : `<div class="v${[...pj].length <= 2 ? " sp" : ""}"${fitSz(pj, 9)}>${esc(pj)}</div>`;
+  const dep = r.changed ?? r.sched;
+  const boardAt = st === "soon" ? fmt((dep - bd + 1440) % 1440) : "";
+  const timeCol = r.changed != null
+    ? `<div><div class="lb">${en ? "Time" : "定刻"}<span class="lb y" style="margin-left:3.6em;font-size:1em">${en ? "Will Depart" : "変更時刻"}</span></div><div class="v">${fmt(r.sched)} <span class="ar">→</span> <span class="y">${fmt(r.changed)}</span></div></div>`
+    : `<div><div class="lb">${en ? "Time" : "定刻"}</div><div class="v">${fmt(r.sched)}</div></div>`;
+  const remCol = boardAt ? `<div><div class="lb y">${en ? "Boarding at" : "搭乗開始予定"}</div><div class="v"><span class="y">${boardAt}</span></div></div>`
+    : `<div><div class="lb">${en ? "Remarks" : "備考"}</div><div class="v" style="font-size:.8em">${r.code === "Delayed" ? (en ? "Delayed" : "遅延") : ""}</div></div>`;
+  const cs = r.nums.slice(1, 3).map(n => `<span class="cs">${logoHtml(n)}${gvCode(n)}</span>`).join("");
+  el.innerHTML = `<div class="gh">${ic}${ttl}${ck}</div>
+    <div class="gb">
+      <div class="dst"><div class="lb">${en ? "To / Via" : "目的地 / 経由地"}</div>${dst}</div>
+      <div class="tm">${timeCol}${remCol}</div>
+      <div class="fn"><div class="lb">${en ? "Flight" : "便名"}</div><div class="v">${logoHtml(r.nums[0], r.airline)}${gvCode(r.nums[0])}${cs}</div></div>
+    </div>`;
+}
+const ICON_DEP_W = `<svg viewBox="0 0 64 52"><rect x="1.5" y="1.5" width="61" height="49" rx="3" fill="none" stroke="#fff" stroke-width="3"/><path fill="#fff" d="M10 42h44v3H10z"/><path fill="#fff" d="M10 30l4-2 6 4 10-5-12-11 5-2 17 8 8-4c3-2 6-1 6 1s-2 3-5 5L20 37z"/></svg>`;
+setInterval(() => { if (gvOn()) renderGate(); }, 1000);   // 日英の切替（6秒）と点滅（1秒）
+
 /* ---------- タイマー ---------- */let tRefresh, tRotate, tPage, tLang, viewStart = Date.now();
 async function refresh() {
-  const dirs = [...new Set(cfg.views.map(v => v.split("-")[1]))];
+  const dirs = gvOn() ? ["dep"] : [...new Set(cfg.views.map(v => v.split("-")[1]))];
   await Promise.all(dirs.map(fetchDir));
   render();
   fetchWeather();
@@ -1679,7 +1782,7 @@ function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo; $("s_local").checked = !!cfg.local;
   $("s_airport").value = apNow(); drawViewChecks(apNow(), cfg.views);
   $("s_rotate").value = cfg.rotate; $("s_refresh").value = cfg.refresh; $("s_keepArr").value = cfg.keepArr; $("s_keepDep").value = cfg.keepDep;
-  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_announce").checked = !!cfg.announce; $("s_annen").checked = cfg.annEn !== false; document.querySelectorAll("[data-ann]").forEach(x => x.checked = (cfg.annKinds || {})[x.dataset.ann] !== false); $("s_langsec").value = cfg.langsec;
+  $("s_page").value = cfg.page; $("s_scale").value = cfg.scale; $("s_lang").value = cfg.lang; drawStyleOpts(apNow(), cfg.style); $("s_logocdn").checked = cfg.logoCdn; $("s_hndlogo").checked = cfg.hndLogo; $("s_weather").checked = cfg.weather; $("s_foot").checked = cfg.foot !== false; $("s_announce").checked = !!cfg.announce; $("s_annen").checked = cfg.annEn !== false; $("s_gate").value = cfg.gate || ""; document.querySelectorAll("[data-ann]").forEach(x => x.checked = (cfg.annKinds || {})[x.dataset.ann] !== false); $("s_langsec").value = cfg.langsec;
   drawLogoList();
   $("settings").classList.add("open");
 }
@@ -1693,7 +1796,7 @@ $("sf").onsubmit = e => {
     key1: $("s_key1").value.trim(), key2: $("s_key2").value.trim(), demo: $("s_demo").checked, local: $("s_local").checked,
     views: [...$("s_views").querySelectorAll("input:checked")].map(i => i.value),
     rotate: $("s_rotate").value, refresh: $("s_refresh").value, keepArr: $("s_keepArr").value, keepDep: $("s_keepDep").value, page: $("s_page").value,
-    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, foot: $("s_foot").checked, announce: $("s_announce").checked, annEn: $("s_annen").checked, annKinds: Object.fromEntries([...document.querySelectorAll("[data-ann]")].map(x => [x.dataset.ann, x.checked])), langsec: $("s_langsec").value,
+    scale: $("s_scale").value, lang: $("s_lang").value, style: $("s_style").value, logoCdn: $("s_logocdn").checked, hndLogo: $("s_hndlogo").checked, weather: $("s_weather").checked, foot: $("s_foot").checked, announce: $("s_announce").checked, annEn: $("s_annen").checked, gate: $("s_gate").value.trim().toUpperCase().replace(/[^0-9A-Z]/g, ""), annKinds: Object.fromEntries([...document.querySelectorAll("[data-ann]")].map(x => [x.dataset.ann, x.checked])), langsec: $("s_langsec").value,
   });
   saveCfg(cfg); applyScale(); viewIdx = 0; pageIdx = 0; store.arr = store.dep = null; closeSettings(); startTimers(); refresh();
 };
