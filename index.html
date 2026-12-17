@@ -186,7 +186,22 @@
   .jl>div{font-size:.56em}
   .jl span{display:block;font-weight:500}
   .jrow{background:var(--jr1);min-height:2.45em;font-size:1.32em;font-weight:700;border-bottom:.06em solid rgba(255,255,255,.08)}
-  .jrow:nth-child(even){background:var(--jr2)}
+  .jitem.ev .jrow{background:var(--jr2)}
+  .jrow.sub{min-height:1.9em;border-bottom:0}
+  .jitem .jrow:not(:last-child){border-bottom:0}
+  .jrow.mk{box-shadow:inset .3em 0 0 #f5d400}
+  .jrow .fl .ar{font-style:normal;color:#f5a623;margin-right:.1em}
+  .jrow .rm .sy{font-style:normal;margin-right:.35em}
+  .jrow .rm .sy.o{color:#ff4b4b}
+  .jrow .rm .sy.x{color:#fff}
+  .jrow .rm .dt{font-style:normal;font-size:.7em;margin-right:.35em;vertical-align:.12em}
+  .jrow .rm.nt{color:var(--jnote,#cfd6e8)}
+  .jrow .pl.en{font-weight:600}
+  .jrow .tm{text-align:center}
+  .jrow .g b.y{background:#f5d400;color:#111}
+  .jrow .g b.b{background:#bfe0ff;color:#0a1838}
+  .jh .jc.box2{font-size:1.2em;background:var(--jdate,#e0147d);color:#fff;padding:.05em .4em;border-radius:.1em;white-space:nowrap}
+  .jh .jc.box2 small{font-size:.6em;font-weight:500}
   .jrow .t{font-size:1em;text-align:left;padding:0;font-variant-numeric:tabular-nums}
   .jrow .t.c{color:var(--jchg)}
   .jrow .pl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -211,11 +226,27 @@
   .th-itm .jrow.cancel .rm{background:#e0182d;color:#fff;padding:0 .4em;border-radius:.06em}
   /* 成田: NAA の紺を見出しに、欠航は朱色（公式サイトの色） */
   .th-nrt{--jbg:#04112a;--jhd:#033b7d;--jhdt:#dbe6f7;--jacc:#4fa3e0;--jlab:#062a5c;--jlabt:#b9cbe8;--jr1:#081c40;--jr2:#0d2752;--jcx:#ff6a2a}
-  /* 関西: 黒地に灰色の行（推定） */
-  .th-kix{--jbg:#050505;--jhd:#0b2f6b;--jhdt:#e6ecf7;--jacc:#2f7fd8;--jlab:#161616;--jlabt:#bdbdbd;--jr1:#141414;--jr2:#1f1f1f;--jgate:#e9e9e9;--jgatet:#111}
-  /* 新千歳・福岡・那覇・松山: 濃紺の地に白文字（推定）。見出しの差し色だけ変える */
-  .th-cts{--jhd:#003a8c;--jacc:#6cc4ff}
-  .th-fuk{--jhd:#0b3c78;--jacc:#00a0e9}
+  /* 関西（写真 2021）: 濃い枠に青い行が1行おき、行先は日本語と英語を並べて、ターミナル列、搭乗口は赤紫の四角、日付と時計も赤紫 */
+  .th-kix{--jbg:#0c1446;--jhd:#0c1446;--jhdt:#fff;--jacc:#0c1446;--jlab:#0c1446;--jlabt:#d6dbf5;--jr1:#14238c;--jr2:#1d31a8;--jgate:#e0147d;--jgatet:#fff;--jchg:#ffe14d;--jwarn:#ffe14d;--jdate:#e0147d}
+  .th-kix .jh .ji{background:#fff}
+  .th-kix .jrow{font-weight:600}
+  .th-kix .jrow .pl{text-align:center}
+  .th-kix .jl>div{text-align:center}
+  /* 新千歳（写真 2016）: 便名が先頭（JAL 510）、共同運航便は下の行に「↳」、搭乗口は枠付きの黒い四角、備考は橙色で ● 付き */
+  .th-cts{--jbg:#03081f;--jhd:#03081f;--jhdt:#d9def0;--jacc:#1c2a6e;--jlab:#03081f;--jlabt:#c9cfe4;--jr1:#0a1a6a;--jr2:#050c34;--jgate:#0b0f24;--jgatet:#fff;--jwarn:#ff9a2e;--jnote:#e8ebf5}
+  .th-cts .jrow .rm{color:#ff9a2e}
+  .th-cts .jrow .rm.nt{color:#e8ebf5}
+  .th-cts .jrow .g b{border:.08em solid #8d94ad}
+  .th-cts .jitem .jrow.sub{background:inherit}
+  .th-cts .jitem{background:var(--jr1)}
+  .th-cts .jitem.ev{background:var(--jr2)}
+  .th-cts .jitem .jrow{background:transparent}
+  /* 福岡 国内線（写真 2016）: 黒に近い濃紺、便名は3文字コード（JAC3681）、共同運航は別の列、備考の前に ○ ✕、搭乗口の列なし */
+  .th-fuk{--jbg:#06090f;--jhd:#10151f;--jhdt:#e8ebf2;--jacc:#2a3140;--jlab:#10151f;--jlabt:#aab2c4;--jr1:#121826;--jr2:#1b2232;--jnote:#d6dbe6}
+  /* 福岡 国際線（写真 2023）: 羽田の国際線と同じ型。紺の行、搭乗口は黄色または水色の四角、搭乗が近い便は左に黄色い印 */
+  .th-fuki{--jbg:#0b1433;--jhd:#e9e6dc;--jhdt:#1a1a1a;--jacc:#7cc242;--jlab:#0b1433;--jlabt:#b9c3de;--jr1:#0e1a45;--jr2:#152457;--jchg:#ffd400;--jwarn:#ffd400}
+  .th-fuki .jh .jt{color:#1a1a1a}
+  .th-fuki .jh .jc{color:#1a1a1a}
   .th-oka{--jhd:#0a3a5c;--jacc:#3cd0a0}
   .th-myj{--jhd:#123a6b;--jacc:#f39800}
 
@@ -378,12 +409,12 @@ const AP = {
     T2I: {ja: "第2ターミナル 国際線", en: "Terminal 2 International", t: "2", intl: true}, T2D: {ja: "第2ターミナル 国内線", en: "Terminal 2 Domestic", t: "2", intl: false},
     T3I: {ja: "第3ターミナル 国際線", en: "Terminal 3 International", t: "3", intl: true}, T3D: {ja: "第3ターミナル 国内線", en: "Terminal 3 Domestic", t: "3", intl: false}},
     theme: "nrt"},
-  KIX: {ja: "関西国際空港", en: "Kansai International Airport", short: "関西", src: "kansai-airport.or.jp", terms: {
+  KIX: {ja: "関西国際空港", en: "Kansai International Airport", short: "関西", src: "ODPT・JAL/ANA グループ便のみ", terms: {
     ALL: {ja: "全ターミナル", en: "All Terminals"},
     T1I: {ja: "第1ターミナル 国際線", en: "Terminal 1 International", t: "1", intl: true}, T1D: {ja: "第1ターミナル 国内線", en: "Terminal 1 Domestic", t: "1", intl: false},
     T2I: {ja: "第2ターミナル 国際線", en: "Terminal 2 International", t: "2", intl: true}, T2D: {ja: "第2ターミナル 国内線", en: "Terminal 2 Domestic", t: "2", intl: false}},
     theme: "kix"},
-  ITM: {ja: "大阪国際空港（伊丹）", en: "Osaka International Airport (Itami)", short: "伊丹", src: "osaka-airport.co.jp", terms: {
+  ITM: {ja: "大阪国際空港（伊丹）", en: "Osaka International Airport (Itami)", short: "伊丹", src: "ODPT・JAL/ANA グループ便のみ", terms: {
     ALL: {ja: "全ターミナル", en: "All Terminals"}, N: {ja: "北ターミナル", en: "North Terminal", t: "1"}, S: {ja: "南ターミナル", en: "South Terminal", t: "2"}},
     theme: "itm"},
   NGO: {ja: "中部国際空港 セントレア", en: "Chubu Centrair International Airport", short: "中部", src: "centrair.jp", terms: {
@@ -1083,61 +1114,103 @@ function renderDom(st, term, dir) {
 }
 
 /* ===== 羽田以外の空港（空港ごとの見た目 th-xxx） =====
-   cols: 列の並び。cs: 共同運航便の出し方（column=専用の列 / list=便名の下に小さく / none=出さない）
-   code3: 便名を3文字の会社コードで出す（中部）  pair: 日本語と英語を同時に出す（中部）  digits: 便名は数字だけ（伊丹） */
+   写真で確かめた案内板に合わせる（新千歳・福岡（国内線/国際線）・関西・中部・伊丹）。成田・那覇・松山は推定。
+   cols: 列の並び
+   cs:   共同運航便の出し方（column=専用の列 / rows=下の行に「↳」で並べる / list=便名の横に小さく / none=出さない）
+   fmt:  便名の書き方（icao=JAL510 / icaoSp=JAL 510 / iataSp=MM 113 / digits=510 / 無指定=JL510）
+   pair: 日本語と英語を同時に出す  sym: 備考の前に ○ ✕  dot: 備考の前に ●
+   csNote: 備考が空の共同運航便に出す言葉  mark: 搭乗が近い便の左に黄色い印 */
 const JP_THEMES = {
-  ngo: {cols: ["time", "chg", "place", "flight", "cs", "gate", "rmk"], cs: "column", code3: true, pair: true, sign: true},
-  itm: {cols: ["time", "place", "flight", "rmk"], cs: "none", digits: true, chgInRmk: true, clockBox: true},
-  nrt: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
-  kix: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
-  cts: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
-  fuk: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
-  oka: {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
-  myj: {cols: ["time", "chg", "place", "flight", "rmk"], cs: "list"},
+  ngo:  {cols: ["time", "chg", "place", "flight", "cs", "gate", "rmk"], cs: "column", fmt: "icao", pair: true, sign: true},
+  itm:  {cols: ["time", "place", "flight", "rmk"], cs: "none", fmt: "digits", chgInRmk: true, clockBox: true},
+  nrt:  {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
+  kix:  {cols: ["time", "chg", "place", "placeEn", "flight", "cs", "term", "gate", "rmk"], cs: "column", fmt: "iataSp", noSec: true, sign: true, dateBox: true},
+  cts:  {cols: ["flight", "place", "time", "chg", "gate", "rmk"], cs: "rows", fmt: "icaoSp", dot: true, csNote: "共同運航便", noSec: true},
+  fuk:  {cols: ["time", "chg", "place", "flight", "cs", "rmk"], cs: "column", fmt: "icao", sym: true, csNote: "コードシェア便", noSec: true},
+  fuki: {cols: ["time", "chg", "place", "flight", "cs", "gate", "rmk"], cs: "column", mark: true, gateColor: true},
+  oka:  {cols: ["time", "chg", "flight", "place", "gate", "rmk"], cs: "list"},
+  myj:  {cols: ["time", "chg", "place", "flight", "rmk"], cs: "list"},
 };
-const JP_W = {time: "3.4em", chg: "3.4em", place: "minmax(0,1.5fr)", flight: "minmax(0,1fr)", cs: "minmax(0,.7fr)", gate: "3.2em", rmk: "minmax(0,1fr)"};
-const IATA3 = {JL: "JAL", NH: "ANA", BC: "SKY", FW: "IBX", "7G": "SFJ", JH: "FDA", "6J": "SNA", OC: "ORC", MM: "APJ", GK: "JJP", IJ: "SJO", HD: "ADO", NU: "JTA", MZ: "AMX", RC: "RAC"};
-function jpLabels(A, gateExit) {
-  return {time: ["定刻", "Time"], chg: ["変更", A ? "Estimated" : "Revised"], place: A ? ["出発地", "From"] : ["行先", "Destination"],
-    flight: ["便名", "Flight"], cs: ["共同運航", "Code Share"], gate: A ? ["出口", "Exit"] : ["搭乗口", "Gate"], rmk: ["備考", "Remarks"]};
+const JP_W = {time: "3.4em", chg: "3.4em", place: "minmax(0,1.5fr)", placeEn: "minmax(0,1.3fr)", flight: "minmax(0,1fr)",
+  cs: "minmax(0,.8fr)", term: "2.6em", gate: "3.2em", rmk: "minmax(0,1.2fr)"};
+const IATA3 = {...IATA2ICAO, JL: "JAL", NH: "ANA", BC: "SKY", FW: "IBX", "7G": "SFJ", JH: "FDA", "6J": "SNA", OC: "ORC", MM: "APJ",
+  GK: "JJP", IJ: "SJO", HD: "ADO", NU: "JTA", MZ: "AHX", RC: "RAC", BV: "TOK", "3K": "JSA", "5J": "CEB", VJ: "VJC", IT: "TTW", JX: "SJX",
+  LJ: "JNA", RF: "EOK", HO: "DKH", KL: "KLM", AS: "ASA", OM: "MGL", EY: "ETD", TK: "THY", LY: "ELY", UL: "ALK", LA: "LAN", SK: "SAS", VA: "VOZ"};
+function jpLabels(A) {
+  return {time: ["定刻", "Time"], chg: ["変更", A ? "Estimated" : "Revised"], place: A ? ["出発地", "From"] : ["行先", "To"], placeEn: ["", ""],
+    flight: ["便名", "Flight"], cs: ["共同運航", "Code Share"], term: ["ターミナル", "Terminal"], gate: A ? ["出口", "Exit"] : ["搭乗口", "Gate"], rmk: ["備考", "Remarks"]};
 }
-function jpFlight(num, airline, th) {
-  const [pre, no] = splitNum(num);
-  const txt = th.digits ? no : th.code3 ? `${IATA3[pre] || pre}${no}` : `${pre}${no}`;
-  return `${logoHtml(num, airline)}<span class="jn">${esc(txt)}</span>`;
+function jpNo(num, th) {
+  const [pre, no] = splitNum(num), ic = IATA3[pre] || pre;
+  switch (th.fmt) {
+    case "digits": return no;
+    case "icao": return ic + no;
+    case "icaoSp": return `${ic} ${no}`;
+    case "iataSp": return `${pre} ${no}`;
+    default: return pre + no;
+  }
 }
-function jpRow(r, th, A, l) {
+const jpFlight = (num, airline, th) => `${logoHtml(num, airline)}<span class="jn">${esc(jpNo(num, th))}</span>`;
+const JP_WARN = new Set(["NewTime", "Delayed", "Cancelled", "PostponedTomorrow", "WeatherCheck", "Return", "DestinationChanged", "Adjusting"]);
+const jpSoon = c => /^(CheckIn|NowBoarding|Boarding|BoardingSoon|FinalCall|GoToGate)$/.test(c || "");
+const jpShut = c => /Close|Complete|Cancelled|Departed/.test(c || "");
+function jpRow(r, th, A, l, k) {
   const n = AIRPORTS[r.place] || [r.place || "—", r.place || ""];
-  const sec = th.pair ? n[1] : (l ? n[LANGS.indexOf(l)] : "");
-  const cancel = r.code === "Cancelled";
+  const secL = th.pair ? "en" : l, sec = th.noSec ? "" : (secL ? n[LANGS.indexOf(secL)] : "");
+  const cancel = r.code === "Cancelled", shares = r.nums.slice(1);
   let rm = statusJa(r), rmSec = "";
-  if (r.code && !QUIET.has(r.code) && STATUSES[r.code]) rmSec = th.pair ? STATUSES[r.code][1] : (l ? STATUSES[r.code][LANGS.indexOf(l)] : "");
-  else if (r.info && l) rmSec = pick(r.info, th.pair ? "en" : l);
+  if (r.code && !QUIET.has(r.code) && STATUSES[r.code]) rmSec = secL ? STATUSES[r.code][LANGS.indexOf(secL)] : "";
+  else if (r.info && secL) rmSec = pick(r.info, secL);
+  if (th.noSec) rmSec = "";
   if (th.chgInRmk && r.changed != null && !rm) { rm = `${fmt(r.changed)} に変更`; rmSec = th.pair || l === "en" ? `Now ${fmt(r.changed)}` : ""; }
-  const warn = ["NewTime", "Delayed", "Cancelled", "PostponedTomorrow", "WeatherCheck", "Return", "DestinationChanged", "Adjusting"].includes(r.code);
-  const shares = r.nums.slice(1);
+  const note = !rm && shares.length && th.csNote && th.cs !== "rows";
+  if (note) rm = th.csNote;
+  const sym = th.sym && !note ? (jpShut(r.code) ? `<i class="sy x">✕</i>` : jpSoon(r.code) ? `<i class="sy o">○</i>` : "") : "";
+  const dot = th.dot && rm && !note ? `<i class="dt">●</i>` : "";
+  const gcls = th.gateColor ? (jpSoon(r.code) || /GateClos/.test(r.code || "") ? " y" : " b") : "";
   const cell = {
     time: `<div class="t">${fmt(r.sched)}</div>`,
     chg: `<div class="t c">${fmt(r.changed)}</div>`,
-    place: `<div class="pl">${esc(n[0])}${sec && sec !== n[0] ? `<span class="sec ${LCLS(th.pair ? "en" : l)}">${esc(sec)}</span>` : ""}${wxIcon(r.place)}</div>`,
+    place: `<div class="pl">${esc(n[0])}${sec && sec !== n[0] ? `<span class="sec ${LCLS(secL)}">${esc(sec)}</span>` : ""}${wxIcon(r.place)}</div>`,
+    placeEn: `<div class="pl en">${esc(String(n[1] || "").toUpperCase())}</div>`,
     flight: `<div class="fl">${jpFlight(r.nums[0] || "", r.airline, th)}${th.cs === "list" && shares.length ? `<span class="sh">${shares.slice(0, 3).map(s => esc(s)).join(" ")}</span>` : ""}</div>`,
-    cs: `<div class="fl cs">${shares[0] ? jpFlight(shares[0], "", th) : ""}</div>`,
-    gate: `<div class="g">${r.gate ? `<b>${esc(String(r.gate).split(",")[0])}</b>` : ""}</div>`,
-    rmk: `<div class="rm${warn ? " on" : ""}${cancel ? " cx" : ""}"><span>${esc(rm)}</span>${rmSec && rmSec !== rm ? `<span class="sec ${LCLS(th.pair ? "en" : l)}">${esc(rmSec)}</span>` : ""}</div>`,
+    cs: `<div class="fl cs">${shares.slice(0, th.cs === "column" ? 1 : 0).map(s => jpFlight(s, "", th)).join("")}</div>`,
+    term: `<div class="tm">${r.term ? "T" + esc(r.term) : ""}</div>`,
+    gate: `<div class="g">${r.gate ? `<b class="${gcls}">${esc(String(r.gate).split(",")[0])}</b>` : ""}</div>`,
+    rmk: `<div class="rm${JP_WARN.has(r.code) ? " on" : ""}${cancel ? " cx" : ""}${note ? " nt" : ""}">${sym}${dot}<span>${esc(rm)}</span>${rmSec && rmSec !== rm ? `<span class="sec ${LCLS(secL)}">${esc(rmSec)}</span>` : ""}</div>`,
   };
-  return `<div class="jrow${cancel ? " cancel" : ""}">${th.cols.map(c => cell[c]).join("")}</div>`;
+  const mark = th.mark && jpSoon(r.code) ? " mk" : "";
+  let html = `<div class="jrow${cancel ? " cancel" : ""}${mark}">${th.cols.map(c => cell[c]).join("")}</div>`;
+  // 新千歳: 共同運航便は下の行に「↳ ロゴ 便名」、備考に「共同運航便」
+  if (th.cs === "rows") for (const s of shares.slice(0, 3)) {
+    const sub = {flight: `<div class="fl sub"><i class="ar">↳</i>${jpFlight(s, "", th)}</div>`, rmk: `<div class="rm nt"><span>${esc(th.csNote || "")}</span></div>`};
+    html += `<div class="jrow sub">${th.cols.map(c => sub[c] || "<div></div>").join("")}</div>`;
+  }
+  // 福岡（国際線）・関西: 共同運航便が2つ以上あるときは、下の行に続ける
+  if (th.cs === "column" && shares.length > 1 && th.mark) {
+    const rest = shares.slice(1, 3), sub = {flight: `<div class="fl">${rest[0] ? jpFlight(rest[0], "", th) : ""}</div>`, cs: `<div class="fl cs">${rest[1] ? jpFlight(rest[1], "", th) : ""}</div>`};
+    html += `<div class="jrow sub">${th.cols.map(c => sub[c] || "<div></div>").join("")}</div>`;
+  }
+  return `<div class="jitem${k % 2 ? " ev" : ""}">${html}</div>`;
+}
+function jpTheme(term) {
+  const ap = AP[apNow()], key = isIntlView(term) && JP_THEMES[ap.theme + "i"] ? ap.theme + "i" : ap.theme;
+  return {key, th: JP_THEMES[key] || JP_THEMES.nrt};
 }
 function renderJp(term, dir) {
-  const ap = AP[apNow()], th = JP_THEMES[ap.theme] || JP_THEMES.nrt, A = dir === "arr", l = secLang(term);
+  const ap = AP[apNow()], {key, th} = jpTheme(term), A = dir === "arr", l = secLang(term);
+  $("board").className = `st-jp th-${ap.theme}${key !== ap.theme ? " th-" + key : ""}`;
   const grid = th.cols.map(c => JP_W[c]).join(" "), lb = jpLabels(A);
   const intl = isIntlView(term), kind = intl ? ["国際線", "International"] : termDef(term).intl === false ? ["国内線", "Domestic"] : ["", ""];
   $("board").style.setProperty("--jgrid", grid);
   const lab = c => `<div>${esc(lb[c][0])}<span>${esc(lb[c][1])}</span></div>`;
+  const d = new Date(Date.now() + 9 * 3600e3);
+  const dateTxt = `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
   $("head2").innerHTML = `<div class="jh${th.sign ? " sign" : ""}">
       <div class="ji">${A ? ICON_ARR : ICON_DEP}</div>
-      <div class="jt">${th.sign ? `${esc(kind[0])} ` : ""}${A ? "到着" : "出発"}<span>${th.sign && kind[1] ? esc(kind[1]) + " " : ""}${A ? "Arrivals" : "Departures"}</span></div>
+      <div class="jt">${th.sign ? `${esc(kind[0])}` : ""}${A ? "到着" : "出発"}<span>${th.sign && kind[1] ? esc(kind[1]) + " " : ""}${A ? "Arrivals" : "Departures"}</span></div>
       <div class="jp">${esc(ap.ja)}<small>${esc(TERM_JA(term))}</small></div>
-      <div class="jc${th.clockBox ? " box" : ""}" data-clk>${nowJst().text}</div></div>
+      ${th.dateBox ? `<div class="jc box2"><small>${dateTxt}</small> <span data-clk>${nowJst().text}</span></div>` : `<div class="jc${th.clockBox ? " box" : ""}" data-clk>${nowJst().text}</div>`}</div>
     <div class="jl">${th.cols.map(lab).join("")}</div>`;
   const rowsEl = $("rows"), rows = toRows(dir, term);
   if (rows == null) {
@@ -1145,10 +1218,10 @@ function renderJp(term, dir) {
     footer(dir, 0); return;
   }
   if (!rows.length) { showEnded(rowsEl, term); footer(dir, 0); return; }
-  rowsEl.innerHTML = rows.map(r => jpRow(r, th, A, l)).join(""); fitText();
+  rowsEl.innerHTML = rows.map((r, k) => jpRow(r, th, A, l, k)).join(""); fitText();
   const pages = paginate(rowsEl, false);
   pageCount = pages.length; if (pageIdx >= pageCount) pageIdx = 0;
-  rowsEl.innerHTML = pages[pageIdx].map(i => jpRow(rows[i], th, A, l)).join("");
+  rowsEl.innerHTML = pages[pageIdx].map((i, k) => jpRow(rows[i], th, A, l, k)).join("");
   fitText();
   footer(dir, rows.length);
 }
@@ -1166,7 +1239,7 @@ function footer(dir, n) {
   if (!cfg.demo && s && partialNote[dir]) parts.push(`<span class="err">一部取得失敗: ${esc(partialNote[dir])}</span>`);
   if (lastError[dir] && s) parts.push(`<span class="err">更新失敗: ${esc(lastError[dir])}（前回のデータを表示中）</span>`);
   if (cfg.weather && wxErr) parts.push(`<span class="err">${esc(wxErr)}</span>`);
-  if (apNow() !== "HND") parts.push(`出典: ${esc(AP[apNow()].ja)} 公式サイト（${esc(AP[apNow()].src)}・私的使用）` + (cfg.weather ? "／天気: Open-Meteo.com" : "") + "／非公式表示");
+  if (apNow() !== "HND") parts.push(`出典: ${/ODPT/.test(AP[apNow()].src) ? esc(AP[apNow()].src) : esc(AP[apNow()].ja) + " 公式サイト（" + esc(AP[apNow()].src) + "・私的使用）"}` + (cfg.weather ? "／天気: Open-Meteo.com" : "") + "／非公式表示");
   else parts.push("出典: ODPT（公共交通オープンデータセンター）" +(cfg.weather ? "／天気: Open-Meteo.com" : "") + (cfg.hndLogo ? "／ロゴ: 羽田空港公式サイト" : "") + (cfg.logoCdn ? "／ロゴ: Soaring Symbols・各社公式サイト" : "") + "／非公式表示");
   const last = parts.pop();   // 出典は幅が足りなければ末尾を「…」で省略（他の項目と重ならないように）
   $("foot").innerHTML = [...parts.map(p => `<span>${p}</span>`), `<span class="src">${last}</span>`].join("<span>｜</span>");
