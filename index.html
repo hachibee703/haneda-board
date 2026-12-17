@@ -1499,6 +1499,12 @@ function annVoice(lang) {
   return vs.sort((a, b) => score(b) - score(a))[0] || null;
 }// まずサーバーの音声合成（/api/tts、Azure のアナウンサーのような声。どの端末でも同じ声）を使い、
 // 鍵が未設定・失敗のときだけ端末の声（annSayLocal）にする
+// いま鳴っている声を止める（次の声と重ならないように）
+let annSrc = null;
+function annStop() {
+  if (annSrc) { try { annSrc.stop(); } catch (e) {} annSrc = null; }
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
+}
 let annCloud = null;   // null=まだ試していない / true=使える / false=使えない（このページを開いている間は端末の声）
 async function annSay(text, lang) {
   if (!text) return;
@@ -1509,7 +1515,13 @@ async function annSay(text, lang) {
       if (!r.ok) { if (r.status === 503 || r.status === 404) annCloud = false; throw new Error("HTTP " + r.status); }
       const buf = await annCtx.decodeAudioData(await r.arrayBuffer());
       annCloud = true;
-      await new Promise(res => { const s = annCtx.createBufferSource(); s.buffer = buf; s.connect(annCtx.destination); s.onended = res; s.start(); setTimeout(res, buf.duration * 1000 + 2000); });
+      annStop();
+      await new Promise(res => {
+        const s = annCtx.createBufferSource(); s.buffer = buf; s.connect(annCtx.destination); annSrc = s;
+        const fin = () => { clearTimeout(tm); if (annSrc === s) annSrc = null; res(); };
+        s.onended = fin; s.start();
+        const tm = setTimeout(() => { try { s.stop(); } catch (e) {} fin(); }, buf.duration * 1000 + 4000);   // 時間切れなら止めてから次へ（重ならない）
+      });
       return;
     } catch (e) {}   // 失敗した回は端末の声で読む（無料枠を使い切ったときなども黙らない）
   }
@@ -1523,18 +1535,36 @@ function annSayLocal(text, lang) {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = {ja: "ja-JP", en: "en-US", zh: "zh-CN", ko: "ko-KR"}[lang] || lang; const v = annVoice(lang); if (v) u.voice = v;
     u.rate = lang === "ja" ? .92 : .88; u.pitch = 1; u.volume = 1;   // 空港の放送のように少しゆっくり
-    let done = false; const fin = () => { if (!done) { done = true; res(); } };
-    u.onend = fin; u.onerror = fin; setTimeout(fin, 30000);
-    speechSynthesis.speak(u);
+    let done = false; const fin = () => { if (!done) { done = true; clearTimeout(tm); res(); } };
+    u.onend = fin; u.onerror = fin;
+    // 長い文（中国語・韓国語など）でも途中で次を始めない。時間切れのときは読み上げを止めてから次へ
+    const tm = setTimeout(() => { try { speechSynthesis.cancel(); } catch (e) {} fin(); }, 8000 + text.length * 350);
+    annStop(); speechSynthesis.speak(u);
   });
 }
+const annTab = Math.random().toString(36).slice(2);
+function annLock(take) {   // 同じ端末のほかのタブが放送中なら false
+  try {
+    const l = JSON.parse(localStorage.getItem("hb_annlock") || "null");
+    if (l && l.id !== annTab && l.until > Date.now()) return false;
+    if (take) localStorage.setItem("hb_annlock", JSON.stringify({id: annTab, until: Date.now() + 90e3}));
+    else if (l && l.id === annTab) localStorage.removeItem("hb_annlock");
+  } catch (e) {}
+  return true;
+}
+window.addEventListener("pagehide", () => annLock(false));
+// 放送は「いま表示している画面」のものだけ（国内線出発の画面なら国内線出発の放送）
+function annView() { return gvOn() ? "gate:" + cfg.gate : (cfg.views[viewIdx] || cfg.views[0] || ""); }
 async function annRun() {
   if (annBusy || !annQ.length || !annReady) return;
+  if (!annLock(true)) { setTimeout(annRun, 15e3); return; }
   annBusy = true;
   // 画面を消した・別のアプリに行ったあとは音が止まっていることがあるので、流す前に起こす
   if (annCtx && annCtx.state !== "running") { try { await annCtx.resume(); } catch (e) {} }
   while (annQ.length) {
     const a = annQ.shift();
+    if (a.view && a.view !== annView()) continue;   // 画面が切り替わったら、前の画面の放送は流さない
+    annLock(true);
     await annChime(true);
     await annSay(a.ja, "ja");
     if (cfg.annEn && a.en) { await new Promise(r => setTimeout(r, 500)); await annSay(a.en, "en"); }
@@ -1542,6 +1572,7 @@ async function annRun() {
     if (cfg.annZhKo !== false && a.ko) { await new Promise(r => setTimeout(r, 500)); await annSay(a.ko, "ko"); }
     await new Promise(r => setTimeout(r, 2500));
   }
+  annLock(false);
   annBusy = false;
 }
 // 1便ぶんの放送文
@@ -1646,7 +1677,8 @@ function annTextJE(r, kind) {
 // データ更新のたびに、出発便の変化を調べて放送を積む（最初の1回は今の状態を覚えるだけ）
 function announceCheck() {
   if (!cfg.announce || cfg.demo && !cfg.annDemo) return;
-  const termsOf = d => gvOn() ? (d === "dep" ? gvTerms() : []) : [...new Set(cfg.views.filter(v => v.endsWith("-" + d)).map(v => v.split("-")[0]))];
+  const view = annView(), cur = view.split("-");
+  const termsOf = d => gvOn() ? (d === "dep" ? gvTerms() : []) : (cur[1] === d ? [cur[0]] : []);
   const now = nowJst().min;
   for (const dir of ["dep", "arr"]) {
     const terms = termsOf(dir); if (!terms.length || !store[dir]) continue;
@@ -1712,7 +1744,7 @@ const ANN_GENERAL = {
 let annGenAt = Date.now(), annGenIdx = 0;
 function annGeneral() {
   if ((cfg.annKinds || {}).general === false || annQ.length || annBusy || Date.now() - annGenAt < 15 * 60e3) return;
-  const vs = gvOn() ? ["ALL-dep"] : cfg.views, intl = t => termDef(t).intl;
+  const vs = gvOn() ? [gvTerms()[0] + "-dep"] : [annView()], intl = t => termDef(t).intl;
   const dep = vs.filter(v => v.endsWith("-dep")).map(v => v.split("-")[0]), arr = vs.filter(v => v.endsWith("-arr")).map(v => v.split("-")[0]);
   const list = [];
   if (dep.some(t => intl(t) !== true)) list.push("security");                  // 国内線の出発がある画面
@@ -1722,7 +1754,7 @@ function annGeneral() {
   annGenAt = Date.now();
   const k = list[annGenIdx++ % list.length], a = ANN_GENERAL[k];
   const zk = k === "liquids" || k === "transfer" || k === "customs" || dep.concat(arr).some(t => intl(t) !== false);
-  annQ.push(zk ? {...a} : {ja: a.ja, en: a.en});
+  annQ.push(Object.assign(zk ? {...a} : {ja: a.ja, en: a.en}, {view: annView()}));
 }
 // 同じ便の同じ放送は1回だけ（状態の変化と時刻の両方から来ても重ねない）
 function annPush(r, key, kind) {
@@ -1733,7 +1765,7 @@ function annPush(r, key, kind) {
   if (kind === "board" && annDone.has(key + "#final")) return;
   if (kind === "security" && (annDone.has(key + "#board") || annDone.has(key + "#final"))) return;
   const a = annText(r, kind); if (!a) return;
-  annDone.add(id); annQ.push(a);
+  a.view = annView(); annDone.add(id); annQ.push(a);
 }
 function annTest() {
   annUnlock();
@@ -1821,7 +1853,7 @@ function startTimers() {
   tPage = setInterval(() => {
     if (pageIdx + 1 < pageCount) { pageIdx++; render(); return; }
     if (cfg.rotate > 0 && cfg.views.length > 1 && Date.now() - viewStart >= cfg.rotate * 1000 - 500) {
-      viewIdx = (viewIdx + 1) % cfg.views.length; pageIdx = 0; viewStart = Date.now(); render(); return;
+      viewIdx = (viewIdx + 1) % cfg.views.length; pageIdx = 0; viewStart = Date.now(); render(); announceCheck(); return;   // 画面が変わったら、その画面の放送を調べる
     }
     if (pageCount > 1) { pageIdx = 0; render(); }
   }, cfg.page * 1000);
