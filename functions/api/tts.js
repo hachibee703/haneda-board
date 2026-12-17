@@ -8,9 +8,9 @@ const XML_LANG = {ja: "ja-JP", en: "en-US", zh: "zh-CN", ko: "ko-KR"};
 const RATE = {ja: "-6%", en: "-8%", zh: "-6%", ko: "-6%"};   // 空港の放送のように少しゆっくり
 // 日本語の声の候補（設定で選んで試聴できる）。gap = 読点（、）の間の長さ（ms。0 なら声に任せる）
 const JA = {
-  cs:     {voice: "ja-JP-NanamiNeural", style: "customerservice", gap: 120, rate: "-4%"},   // 七海・接客の話し方（既定）
+  cs:     {voice: "ja-JP-NanamiNeural", style: "customerservice", gap: 120, rate: "-4%"},   // 七海・接客の話し方
   nanami: {voice: "ja-JP-NanamiNeural", gap: 0, rate: "-6%"},                               // 七海・ふつう（これまでの声）
-  hd:     {voice: "ja-JP-Nanami:DragonHDLatestNeural", gap: 0, rate: "-4%"},                // 七海・高品質版
+  hd:     {voice: "ja-JP-Nanami:DragonHDLatestNeural", gap: 0, rate: "-4%"},                // 七海・高品質版（既定。本人が聞き比べて選んだ 12/17）
   aoi:    {voice: "ja-JP-AoiNeural", gap: 120, rate: "-4%"},
   mayu:   {voice: "ja-JP-MayuNeural", gap: 120, rate: "-4%"},
   shiori: {voice: "ja-JP-ShioriNeural", gap: 120, rate: "-4%"},
@@ -25,7 +25,7 @@ export async function onRequestGet(ctx) {
   if (!text) return new Response("text がありません", {status: 400});
   if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return new Response("音声合成の鍵が未設定です", {status: 503});
 
-  const pre = lang === "ja" ? (JA[url.searchParams.get("v")] || (env.TTS_VOICE_JA ? {voice: env.TTS_VOICE_JA, gap: 0} : JA.cs)) : null;
+  const pre = lang === "ja" ? (JA[url.searchParams.get("v")] || (env.TTS_VOICE_JA ? {voice: env.TTS_VOICE_JA, gap: 0} : JA.hd)) : null;
   const voice = pre ? pre.voice : (lang === "en" && env.TTS_VOICE_EN) || VOICE[lang];
   const tag = pre ? `${pre.voice}.${pre.style || ""}.${pre.gap}.${pre.rate}` : voice;
   const cache = caches.default, key = new Request(`https://cache.local/tts/${encodeURIComponent(tag)}/${encodeURIComponent(text)}`);
