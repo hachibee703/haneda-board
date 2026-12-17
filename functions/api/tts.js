@@ -25,13 +25,24 @@ export async function onRequestGet(ctx) {
   if (!text) return new Response("text がありません", {status: 400});
   if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return new Response("音声合成の鍵が未設定です", {status: 503});
 
-  const pre = lang === "ja" ? (JA[url.searchParams.get("v")] || (env.TTS_VOICE_JA ? {voice: env.TTS_VOICE_JA, gap: 0} : JA.hd)) : null;
-  const voice = pre ? pre.voice : (lang === "en" && env.TTS_VOICE_EN) || VOICE[lang];
+  const {pre, voice} = pickVoice(env, lang, url.searchParams.get("v"));
   const tag = pre ? `${pre.voice}.${pre.style || ""}.${pre.gap}.${pre.rate}` : voice;
   const cache = caches.default, key = new Request(`https://cache.local/tts/${encodeURIComponent(tag)}/${encodeURIComponent(text)}`);
   const hit = await cache.match(key);
   if (hit) return hit;
 
+  const res = await synth(env, lang, pre, voice, text, "audio-24khz-96kbitrate-mono-mp3");
+  if (!res.ok) return new Response(`音声合成に失敗（HTTP ${res.status}）`, {status: 502});
+  const out = new Response(await res.arrayBuffer(), {headers: {"Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=2592000"}});
+  ctx.waitUntil(cache.put(key, new Response(out.clone().body, {headers: {"Content-Type": "audio/mpeg", "Cache-Control": "max-age=2592000"}})));
+  return out;
+}
+// 読み方の確認用（ttscheck.js）にも使う
+export function pickVoice(env, lang, v) {
+  const pre = lang === "ja" ? (JA[v] || (env.TTS_VOICE_JA ? {voice: env.TTS_VOICE_JA, gap: 0} : JA.hd)) : null;
+  return {pre, voice: pre ? pre.voice : (lang === "en" && env.TTS_VOICE_EN) || VOICE[lang]};
+}
+export async function synth(env, lang, pre, voice, text, format) {
   // 日本語: 読点ごとに長く止まると、ぶつ切りで不自然になるので、短い間に置きかえる
   let body = esc(text);
   if (pre && pre.gap) body = body.replace(/、/g, `<break time="${pre.gap}ms"/>`);
@@ -39,14 +50,10 @@ export async function onRequestGet(ctx) {
   if (pre && pre.style) body = `<mstts:express-as style="${pre.style}">${body}</mstts:express-as>`;
   const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="${XML_LANG[lang]}">` +
     `<voice name="${esc(voice)}">${body}</voice></speak>`;
-  const res = await fetch(`https://${env.AZURE_SPEECH_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+  return fetch(`https://${env.AZURE_SPEECH_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
     headers: {"Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY, "Content-Type": "application/ssml+xml",
-      "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3", "User-Agent": "haneda-board"},
+      "X-Microsoft-OutputFormat": format, "User-Agent": "haneda-board"},
     body: ssml,
   });
-  if (!res.ok) return new Response(`音声合成に失敗（HTTP ${res.status}）`, {status: 502});
-  const out = new Response(await res.arrayBuffer(), {headers: {"Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=2592000"}});
-  ctx.waitUntil(cache.put(key, new Response(out.clone().body, {headers: {"Content-Type": "audio/mpeg", "Cache-Control": "max-age=2592000"}})));
-  return out;
 }
