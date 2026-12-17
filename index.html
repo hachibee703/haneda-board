@@ -1484,9 +1484,29 @@ async function annRun() {
   annBusy = false;
 }
 // 1便ぶんの放送文
+// 数字は読み方をかなで決めて渡す（110 を「ひゃくとう」と読まれないように）
+function kanaNum(n) {
+  n = +n; if (!(n >= 0) || n > 9999) return String(n); if (n === 0) return "ぜろ";
+  const one = ["", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう"];
+  const th = Math.floor(n / 1000), hu = Math.floor(n / 100) % 10, te = Math.floor(n / 10) % 10, on = n % 10;
+  return (th ? ({1: "せん", 3: "さんぜん", 8: "はっせん"}[th] || one[th] + "せん") : "") +
+    (hu ? ({1: "ひゃく", 3: "さんびゃく", 6: "ろっぴゃく", 8: "はっぴゃく"}[hu] || one[hu] + "ひゃく") : "") +
+    (te ? (te === 1 ? "" : one[te]) + "じゅう" : "") + one[on];
+}
+const KANA_ABC = {A: "エー", B: "ビー", C: "シー", D: "ディー", E: "イー", F: "エフ", G: "ジー", H: "エイチ", J: "ジェー", K: "ケー", L: "エル", M: "エム", N: "エヌ", P: "ピー", R: "アール", S: "エス", T: "ティー", W: "ダブリュー"};
+const kanaGate = g => String(g).replace(/\d+/g, d => kanaNum(d)).replace(/[A-Z]/g, c => KANA_ABC[c] || c);
+function kanaTime(v) {
+  const h = Math.floor(v / 60) % 24, mi = v % 60;
+  const hs = ({4: "よじ", 7: "しちじ", 9: "くじ", 14: "じゅうよじ", 19: "じゅうくじ"}[h]) || kanaNum(h) + "じ";
+  if (!mi) return hs;
+  const o = mi % 10, tens = mi - o;
+  const ms = o === 0 ? (tens === 10 ? "じゅっぷん" : kanaNum(tens / 10) + "じゅっぷん")
+    : (tens ? kanaNum(tens) : "") + ["", "いっぷん", "にふん", "さんぷん", "よんぷん", "ごふん", "ろっぷん", "ななふん", "はっぷん", "きゅうふん"][o];
+  return hs + ms;
+}
 function annText(r, kind) {
   const n0 = String(r.nums[0] || ""), m = n0.match(/^([A-Z0-9]{2})\s*0*(\d+)/);
-  const pre = m ? m[1] : "", no = m ? m[2] : n0;
+  const pre = m ? m[1] : "", noEn = m ? m[2] : n0, no = /^\d+$/.test(noEn) ? kanaNum(noEn) : noEn;
   // 放送での呼び方（表示名と違う会社）。ANA は空港の放送では「全日空」
   const AL_SAY = {NH: "全日空", JL: "日本航空", BC: "スカイマーク", HD: "エア・ドゥ", "6J": "ソラシドエア", "7G": "スターフライヤー", NU: "日本トランスオーシャン航空", MM: "ピーチ", GK: "ジェットスター", NQ: "エアージャパン"};
   const alJa = AL_SAY[pre] || (AIRLINES[IATA2ICAO[pre]] || AIRLINES[r.airline] || [])[0] || pre;
@@ -1494,14 +1514,14 @@ function annText(r, kind) {
   const ap = AIRPORTS[r.place] || [r.place || "", r.place || ""];
   const pj = String(ap[0]).replace(/[\s　]/g, ""), pe = String(ap[1] || "").replace(/\(.*?\)|（.*?）/g, "").trim();
   const head = `${alJa}${no}便、${pj}行きをご利用のお客様にご案内いたします。`;
-  const enHead = `Ladies and gentlemen, ${alEn} flight ${no} to ${pe}`;
-  const g = r.gate ? String(r.gate) : "";
-  const hm = v => v == null ? "" : `${Math.floor(v / 60) % 24}時${v % 60 ? (v % 60) + "分" : ""}`;
-  if (kind === "board") return {ja: head + `${alJa}${no}便は、ただいまより${g ? g + "番搭乗口から" : ""}機内へのご案内を開始いたします。搭乗券をお手元にご用意ください。`, en: `${enHead} is now boarding${g ? " at gate " + g : ""}.`};
-  if (kind === "final") return {ja: `${alJa}${no}便、${pj}行きは、まもなく出発いたします。ご搭乗のお客様は、${g ? g + "番搭乗口まで" : "搭乗口まで"}お急ぎください。`, en: `${enHead} is now ready for departure. Passengers should proceed immediately to${g ? " gate " + g : " the gate"}.`};
+  const enHead = `Ladies and gentlemen, ${alEn} flight ${noEn} to ${pe}`;
+  const gEn = r.gate ? String(r.gate) : "", g = gEn ? kanaGate(gEn) : "";
+  const hm = v => v == null ? "" : kanaTime(v);
+  if (kind === "board") return {ja: head + `${alJa}${no}便は、ただいまより${g ? g + "番搭乗口から" : ""}機内へのご案内を開始いたします。搭乗券をお手元にご用意ください。`, en: `${enHead} is now boarding${gEn ? " at gate " + gEn : ""}.`};
+  if (kind === "final") return {ja: `${alJa}${no}便、${pj}行きは、まもなく出発いたします。ご搭乗のお客様は、${g ? g + "番搭乗口まで" : "搭乗口まで"}お急ぎください。`, en: `${enHead} is now ready for departure. Passengers should proceed immediately to${gEn ? " gate " + gEn : " the gate"}.`};
   if (kind === "cancel") return {ja: head + `${alJa}${no}便は、欠航となりました。ご迷惑をおかけいたしますことを、深くお詫び申し上げます。`, en: `${enHead} has been cancelled. We apologize for the inconvenience.`};
   if (kind === "delay") return {ja: head + (r.changed != null ? `${alJa}${no}便の出発時刻は、${hm(r.changed)}に変更となりました。` : `${alJa}${no}便は、出発が遅れております。`) + "お急ぎのところ、ご迷惑をおかけいたします。", en: `${enHead} has been delayed.` + (r.changed != null ? ` The new departure time is ${String(Math.floor(r.changed / 60) % 24).padStart(2, "0")}:${String(r.changed % 60).padStart(2, "0")}.` : "")};
-  if (kind === "gate") return {ja: head + `${alJa}${no}便の搭乗口は、${g}番に変更となりました。`, en: `${enHead} will now depart from gate ${g}.`};
+  if (kind === "gate") return {ja: head + `${alJa}${no}便の搭乗口は、${g}番に変更となりました。`, en: `${enHead} will now depart from gate ${gEn}.`};
   return null;
 }
 // データ更新のたびに、出発便の変化を調べて放送を積む（最初の1回は今の状態を覚えるだけ）
