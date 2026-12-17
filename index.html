@@ -1470,7 +1470,9 @@ async function annRun() {
 function annText(r, kind) {
   const n0 = String(r.nums[0] || ""), m = n0.match(/^([A-Z0-9]{2})\s*0*(\d+)/);
   const pre = m ? m[1] : "", no = m ? m[2] : n0;
-  const alJa = (AIRLINES[IATA2ICAO[pre]] || AIRLINES[r.airline] || [])[0] || pre;
+  // 放送での呼び方（表示名と違う会社）。ANA は空港の放送では「全日空」
+  const AL_SAY = {NH: "全日空", JL: "日本航空", BC: "スカイマーク", HD: "エア・ドゥ", "6J": "ソラシドエア", "7G": "スターフライヤー", NU: "日本トランスオーシャン航空", MM: "ピーチ", GK: "ジェットスター", NQ: "エアージャパン"};
+  const alJa = AL_SAY[pre] || (AIRLINES[IATA2ICAO[pre]] || AIRLINES[r.airline] || [])[0] || pre;
   const alEn = (typeof AL_EN !== "undefined" && AL_EN[pre]) || pre;
   const ap = AIRPORTS[r.place] || [r.place || "", r.place || ""];
   const pj = String(ap[0]).replace(/[\s　]/g, ""), pe = String(ap[1] || "").replace(/\(.*?\)|（.*?）/g, "").trim();
