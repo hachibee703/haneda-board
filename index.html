@@ -176,7 +176,7 @@
   .st-jp #main{padding:.45em .5em 0}
   .st-jp #rows{margin-top:0}
   /* ===== 搭乗口の案内板（新千歳空港 国内線搭乗口の画面を手本に。ブログ yoshi223 の写真） ===== */
-  #gv{position:fixed;inset:0;z-index:20;background:#0b1636;color:#fff;font-family:"Segoe UI","Hiragino Sans","Meiryo",sans-serif;display:flex;flex-direction:column;font-size:calc(min(100vw / 16, 100vh / 9) * .5 * var(--scale,1))}
+  #gv{position:fixed;inset:0;z-index:4;background:#0b1636;color:#fff;font-family:"Segoe UI","Hiragino Sans","Meiryo",sans-serif;display:flex;flex-direction:column;font-size:calc(min(100vw / 16, 100vh / 9) * .5 * var(--scale,1))}
   #gv[hidden]{display:none}
   #gv .gh{flex:none;height:15%;display:grid;grid-template-columns:1.6fr 6fr 1.6fr;align-items:center;padding:0 2.5%;background:#0a1230;border-bottom:.09em solid #3fc23b}
   #gv .gh .ic{width:1.25em;height:1em;justify-self:start}
@@ -333,7 +333,10 @@
   /* 設定 */
   #gear{position:fixed;right:.6em;bottom:2.2em;z-index:5;background:rgba(0,0,0,.45);color:#fff;border:1px solid #fff5;border-radius:.4em;
     padding:.4em .8em;font-size:14px;cursor:pointer;opacity:0;transition:opacity .3s}
-  body.mouse #gear{opacity:1}
+  body.mouse #gear, body.mouse #gvback{opacity:1}
+  #gvback{position:fixed;right:9.5em;bottom:2.2em;z-index:5;background:rgba(0,0,0,.45);color:#fff;border:1px solid #fff5;border-radius:.4em;
+    padding:.4em .8em;font-size:14px;cursor:pointer;opacity:0;transition:opacity .3s}
+  #gvback[hidden]{display:none}
   body:not(.mouse){cursor:none}
   #settings{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10;cursor:auto}
   #settings.open{display:flex}
@@ -382,6 +385,7 @@
 </div>
 
 <button id="gear" type="button">⚙ 設定 (S)</button>
+<button id="gvback" type="button" hidden>↩ ふだんの案内板に戻る</button>
 
 <div id="settings">
 <form id="sf" autocomplete="off">
@@ -1095,7 +1099,7 @@ function styleFor(term, dir) {
   if (term === "T1" || term === "T2") return dir === "arr" ? "classic" : "modern";
   return "intl";
 }
-function render() { if (gvOn()) { renderGate(); return; } $("gv").hidden = true; renderBoard(); fitText(); }
+function render() { $("gvback").hidden = !gvOn(); if (gvOn()) { renderGate(); return; } $("gv").hidden = true; renderBoard(); fitText(); }
 // 地名・備考が枠に入りきらないときは「…」で切らず、文字を小さくして収める（最小60%。それでも入らなければ「…」）
 // 中身の実際の幅（小数まで）と枠の幅を比べる。scrollWidth は整数に丸められ、1px未満のはみ出しで「…」になるのを見逃すため
 function innerW(el) { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; }
@@ -1778,6 +1782,12 @@ function drawLogoList() {
   const ks = Object.keys(LOGOS).sort();
   $("logolist").innerHTML = ks.length ? ks.map(k => `<span><img src="${esc(LOGOS[k])}" alt="">${esc(k)}</span>`).join("") : '<span>まだ読み込まれていません</span>';
 }
+// 搭乗口の画面から、ふだんの案内板へ戻す（URLの &gate= も外す）
+$("gvback").onclick = () => {
+  cfg.gate = ""; saveCfg(cfg);
+  const u = new URL(location.href); if (u.searchParams.has("gate")) { u.searchParams.delete("gate"); history.replaceState(null, "", u); }
+  viewIdx = 0; pageIdx = 0; startTimers(); refresh(); render();
+};
 function openSettings() {
   $("s_key1").value = cfg.key1; $("s_key2").value = cfg.key2; $("s_demo").checked = cfg.demo; $("s_local").checked = !!cfg.local;
   $("s_airport").value = apNow(); drawViewChecks(apNow(), cfg.views);
