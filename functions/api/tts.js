@@ -1,11 +1,20 @@
 // 搭乗案内の放送の声（Microsoft Azure の音声合成）。ログインした本人だけが使う（_middleware.js で守られている）
-//   GET /api/tts?lang=ja|en|zh|ko&text=...  → MP3
+//   GET /api/tts?lang=ja|en|zh|ko&text=...[&v=日本語の声の名前]  → MP3
 // Cloudflare の環境変数: AZURE_SPEECH_KEY（秘密）、AZURE_SPEECH_REGION（例 japaneast）
 // 任意: TTS_VOICE_JA / TTS_VOICE_EN で声を変えられる
 // 同じ文は 30 日間 Cloudflare のキャッシュから返す（無料枠の文字数を節約）
 const VOICE = {ja: "ja-JP-NanamiNeural", en: "en-US-JennyNeural", zh: "zh-CN-XiaoxiaoNeural", ko: "ko-KR-SunHiNeural"};
 const XML_LANG = {ja: "ja-JP", en: "en-US", zh: "zh-CN", ko: "ko-KR"};
 const RATE = {ja: "-6%", en: "-8%", zh: "-6%", ko: "-6%"};   // 空港の放送のように少しゆっくり
+// 日本語の声の候補（設定で選んで試聴できる）。gap = 読点（、）の間の長さ（ms。0 なら声に任せる）
+const JA = {
+  cs:     {voice: "ja-JP-NanamiNeural", style: "customerservice", gap: 120, rate: "-4%"},   // 七海・接客の話し方（既定）
+  nanami: {voice: "ja-JP-NanamiNeural", gap: 0, rate: "-6%"},                               // 七海・ふつう（これまでの声）
+  hd:     {voice: "ja-JP-Nanami:DragonHDLatestNeural", gap: 0, rate: "-4%"},                // 七海・高品質版
+  aoi:    {voice: "ja-JP-AoiNeural", gap: 120, rate: "-4%"},
+  mayu:   {voice: "ja-JP-MayuNeural", gap: 120, rate: "-4%"},
+  shiori: {voice: "ja-JP-ShioriNeural", gap: 120, rate: "-4%"},
+};
 
 const esc = s => s.replace(/[<>&'"]/g, c => ({"<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;"}[c]));
 
@@ -16,13 +25,20 @@ export async function onRequestGet(ctx) {
   if (!text) return new Response("text がありません", {status: 400});
   if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return new Response("音声合成の鍵が未設定です", {status: 503});
 
-  const voice = ({ja: env.TTS_VOICE_JA, en: env.TTS_VOICE_EN}[lang]) || VOICE[lang];
-  const cache = caches.default, key = new Request(`https://cache.local/tts/${voice}/${encodeURIComponent(text)}`);
+  const pre = lang === "ja" ? (JA[url.searchParams.get("v")] || (env.TTS_VOICE_JA ? {voice: env.TTS_VOICE_JA, gap: 0} : JA.cs)) : null;
+  const voice = pre ? pre.voice : (lang === "en" && env.TTS_VOICE_EN) || VOICE[lang];
+  const tag = pre ? `${pre.voice}.${pre.style || ""}.${pre.gap}.${pre.rate}` : voice;
+  const cache = caches.default, key = new Request(`https://cache.local/tts/${encodeURIComponent(tag)}/${encodeURIComponent(text)}`);
   const hit = await cache.match(key);
   if (hit) return hit;
 
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${XML_LANG[lang]}">` +
-    `<voice name="${esc(voice)}"><prosody rate="${RATE[lang]}">${esc(text)}</prosody></voice></speak>`;
+  // 日本語: 読点ごとに長く止まると、ぶつ切りで不自然になるので、短い間に置きかえる
+  let body = esc(text);
+  if (pre && pre.gap) body = body.replace(/、/g, `<break time="${pre.gap}ms"/>`);
+  body = `<prosody rate="${pre ? pre.rate : RATE[lang]}">${body}</prosody>`;
+  if (pre && pre.style) body = `<mstts:express-as style="${pre.style}">${body}</mstts:express-as>`;
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="${XML_LANG[lang]}">` +
+    `<voice name="${esc(voice)}">${body}</voice></speak>`;
   const res = await fetch(`https://${env.AZURE_SPEECH_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
     headers: {"Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY, "Content-Type": "application/ssml+xml",
